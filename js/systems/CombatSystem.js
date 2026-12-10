@@ -313,7 +313,14 @@ export class CombatSystem {
 
   spawnSlashArc(cfg) {
     if (this.suppressVfx) return;
-    const dur = cfg.isCrescentSkill ? 0.30 : (cfg.weaponRarity === "legendary" ? 0.24 : 0.20);
+    const step = cfg.step || 1;
+    const baseDur = cfg.isCrescentSkill
+      ? 0.34
+      : step === 3
+        ? (cfg.weaponRarity === "legendary" ? 0.28 : 0.25)
+        : step === 2
+          ? 0.21
+          : 0.19;
     this.slashArcs.push({
       x: cfg.x,
       y: cfg.y,
@@ -325,9 +332,9 @@ export class CombatSystem {
       weaponRarity: cfg.weaponRarity || "common",
       isCrescentSkill: Boolean(cfg.isCrescentSkill),
       swordSprite: cfg.swordSprite || null,
-      step: cfg.step || 1,
-      life: dur,
-      maxLife: dur
+      step,
+      life: baseDur,
+      maxLife: baseDur
     });
   }
 
@@ -364,6 +371,7 @@ export class CombatSystem {
       life: 0.28,
       maxLife: 0.28
     });
+    this.spawnShockwave(x, y, 42, "#FFD166", 0.24);
     this.spawnHitSparks(x, y - 6, "#FFD166", 10);
   }
 
@@ -828,18 +836,39 @@ export class CombatSystem {
       ctx.restore();
     }
 
-    // 3. 사인검 베기 궤적 & 무기 등급별(일반·희귀 / 영웅 2중 자색 / 전설 2중 교차 황금 반월) 검기
+    // 3. 사인검 베기 궤적 & 단계별(1·2·3타) 두께·잔상 꼬리·내부 섬광 + 무기 등급별 검기
     for (const s of this.slashArcs) {
       const t = 1 - s.life / s.maxLife;
       const alpha = Math.max(0, s.life / s.maxLife);
-      const dir = s.step === 2 ? -1 : 1;
-      const startA = s.angle - s.arcRad * 0.5;
-      const endA = s.angle + s.arcRad * 0.5;
+      const step = s.step || 1;
+      const isStep3 = step === 3;
+      const dir = step === 2 ? -1 : 1;
+      // 단계별 베기 각도 편차 및 진행 스윕(1타 가로 후리기 / 2타 역베기 / 3타 묵직한 풀아크 마무리)
+      const angleTilt = step === 1 ? -0.08 : step === 2 ? 0.10 : 0;
+      const arcSpan = isStep3 ? s.arcRad * 1.12 : s.arcRad;
+      const startA = s.angle + angleTilt - arcSpan * 0.5;
+      const endA = s.angle + angleTilt + arcSpan * 0.5;
+      const mainWidth = s.isCrescentSkill ? 22 : isStep3 ? 16 : step === 2 ? 12.5 : 10.5;
+      const coreWidth = s.isCrescentSkill ? 7.5 : isStep3 ? 5.5 : 3.6;
 
       ctx.save();
       ctx.translate(s.x, s.y);
       ctx.globalAlpha = alpha;
       ctx.lineCap = "round";
+
+      // 3타 및 반월참 전용: 길고 두꺼운 잔상 꼬리 아크 (후광)
+      if (isStep3 || s.isCrescentSkill) {
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.42;
+        ctx.shadowColor = s.outerColor || s.color;
+        ctx.shadowBlur = 24;
+        ctx.strokeStyle = s.outerColor || s.color;
+        ctx.lineWidth = (s.isCrescentSkill ? 32 : 24) * alpha;
+        ctx.beginPath();
+        ctx.arc(0, 0, s.radius * (0.82 + t * 0.22), startA - 0.14, endA + 0.14);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // 영웅(#C77DFF) / 전설(#FFD166) 외곽 2중 아크 렌더링
       if (s.outerColor && !s.isCrescentSkill) {
@@ -847,7 +876,7 @@ export class CombatSystem {
         ctx.shadowColor = s.outerColor;
         ctx.shadowBlur = s.weaponRarity === "legendary" ? 22 : 16;
         ctx.strokeStyle = s.outerColor;
-        ctx.lineWidth = (s.weaponRarity === "legendary" ? 15 : 12) * alpha;
+        ctx.lineWidth = (s.weaponRarity === "legendary" ? 16 : 12.5) * alpha;
         ctx.beginPath();
         ctx.arc(0, 0, s.radius * (0.94 + t * 0.18), startA - 0.06, endA + 0.06);
         ctx.stroke();
@@ -863,24 +892,34 @@ export class CombatSystem {
         ctx.restore();
       }
 
+      // 메인 검기 아크
       ctx.shadowColor = s.color;
-      ctx.shadowBlur = s.isCrescentSkill ? 22 : 14;
+      ctx.shadowBlur = s.isCrescentSkill ? 24 : isStep3 ? 20 : 14;
       ctx.strokeStyle = s.color;
-      ctx.lineWidth = s.isCrescentSkill ? 18 * alpha : 11 * alpha;
+      ctx.lineWidth = mainWidth * alpha;
       ctx.beginPath();
-      ctx.arc(0, 0, s.radius * (0.85 + t * 0.16), startA, endA);
+      ctx.arc(0, 0, s.radius * (0.86 + t * 0.17), startA, endA);
       ctx.stroke();
 
+      // 내부 백열 섬광(Flash Core)
       ctx.strokeStyle = "#FFFFFF";
-      ctx.lineWidth = s.isCrescentSkill ? 6 * alpha : 3.5 * alpha;
+      ctx.lineWidth = coreWidth * alpha;
       ctx.beginPath();
-      ctx.arc(0, 0, s.radius * (0.87 + t * 0.16), startA + 0.12, endA - 0.12);
+      ctx.arc(0, 0, s.radius * (0.88 + t * 0.17), startA + 0.10, endA - 0.10);
       ctx.stroke();
 
+      // 사인검 스윕 잔상 (3타는 더 크고 선명한 잔상 꼬리)
       if (s.swordSprite) {
-        const sweepAngle = s.angle + dir * (-s.arcRad * 0.45 + s.arcRad * 0.9 * t);
+        const sweepAngle = s.angle + angleTilt + dir * (-arcSpan * 0.46 + arcSpan * 0.92 * t);
+        const swSize = s.isCrescentSkill ? 78 : isStep3 ? 66 : (s.weaponRarity === "legendary" ? 62 : 54);
+        if (isStep3 || s.isCrescentSkill) {
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.35;
+          ctx.rotate(sweepAngle - dir * 0.32 + Math.PI * 0.25);
+          ctx.drawImage(s.swordSprite, 10, -swSize + 10, swSize, swSize);
+          ctx.restore();
+        }
         ctx.rotate(sweepAngle + Math.PI * 0.25);
-        const swSize = s.isCrescentSkill ? 74 : (s.weaponRarity === "legendary" ? 62 : 54);
         ctx.drawImage(s.swordSprite, 10, -swSize + 10, swSize, swSize);
       }
       ctx.restore();

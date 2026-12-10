@@ -22,10 +22,14 @@ export class Hero {
 
     // 평타 3연격 & 쿨타임
     this.comboIndex = 0;
+    this.lastAttackStep = 1;
     this.comboResetTimer = 0;
     this.attackCooldown = 0;
     this.attackAnimTimer = 0;
+    this.maxAttackAnimDur = 0.24;
     this.skillCastTimer = 0;
+    this.maxSkillCastDur = 0.42;
+    this.activeSkillId = null;
 
     // 피격 화이트 플래시 (경직 없음!) & 후퇴 직후 정비 무적 타이머 & 보스 기믹 상태이상
     this.hitFlashTimer = 0;
@@ -371,8 +375,30 @@ export class Hero {
   performComboAttack(stepCfg, monsters, combatSystem) {
     const aspd = this.stats ? this.stats.atkSpeed : HERO_CONFIG.baseStats.atkSpeed;
     this.attackCooldown = 1 / Math.max(0.4, aspd);
-    this.attackAnimTimer = Math.min(0.28, this.attackCooldown * 0.75);
+    this.lastAttackStep = stepCfg.step || 1;
+    this.maxAttackAnimDur = Math.max(0.14, Math.min(0.28, this.attackCooldown * 0.78));
+    this.attackAnimTimer = this.maxAttackAnimDur;
     this.comboResetTimer = 1.8;
+
+    // 콤보 1·2·3타 단계별 전진 도약 스텝 (1타 6px, 2타 8px, 3타 14px — 월드 경계 클램핑 준수)
+    const lungePx = stepCfg.step === 3 ? 14 : stepCfg.step === 2 ? 8 : 6;
+    const pad = 48;
+    const prevX = this.x;
+    const prevY = this.y;
+    this.x = Math.max(pad, Math.min(WORLD_CONFIG.width - pad, this.x + Math.cos(this.aimAngle) * lungePx));
+    this.y = Math.max(pad, Math.min(WORLD_CONFIG.height - pad, this.y + Math.sin(this.aimAngle) * lungePx));
+
+    // 3타 마무리 일격 도약 잔상 (절전 모드 suppressVfx 시 생성 생략)
+    if (stepCfg.step === 3 && !combatSystem.suppressVfx) {
+      this.afterimages.push({
+        x: prevX,
+        y: prevY,
+        facing: this.facing,
+        isFever: true,
+        life: 0.24,
+        maxLife: 0.24
+      });
+    }
 
     const rangeMult = this.stats ? (this.stats.comboRangeMult || 1.0) : 1.0;
     const effectiveRange = Math.round(stepCfg.range * rangeMult);
@@ -458,6 +484,11 @@ export class Hero {
       }
     }
 
+    // 3타 마무리 일격 지면 파동 피드백 (절전 모드 시 suppressVfx로 자동 생략)
+    if (stepCfg.step === 3) {
+      combatSystem.spawnShockwave(this.x, this.y, 68, outerArcColor || slashColor, 0.22);
+    }
+
     // 3타째 오방 부적 투사체 2개 사출
     if (stepCfg.spawnTalismans && monsters.length > 0) {
       this.spawnHomingTalismans(stepCfg.spawnTalismans, 0.95, monsters);
@@ -482,7 +513,9 @@ export class Hero {
 
     const cdReduce = Math.min(0.35, Number(this.stats?.skillCdMult) || 0);
     this.skillCooldowns[skillId] = Math.max(0.8, Number((def.cooldown * (1 - cdReduce)).toFixed(2)));
-    this.skillCastTimer = 0.36;
+    this.activeSkillId = skillId;
+    this.maxSkillCastDur = 0.42;
+    this.skillCastTimer = 0.42;
 
     if (this.audioSystem) {
       if (skillId === "thunder") this.audioSystem.playThunder();
@@ -490,7 +523,10 @@ export class Hero {
     }
 
     if (skillId === "crescent") {
-      // 1. 청염 반월참: 전방 넓은 부채꼴 250% 청염 검기 폭발
+      // 1. 청염 반월참: 전방으로 검을 크게 휘두르며 넓은 초승달 청염 검기 폭발 + 발밑 바람 링
+      const pad = 48;
+      this.x = Math.max(pad, Math.min(WORLD_CONFIG.width - pad, this.x + Math.cos(this.aimAngle) * 14));
+      this.y = Math.max(pad, Math.min(WORLD_CONFIG.height - pad, this.y + Math.sin(this.aimAngle) * 14));
       const halfArc = ((def.arcDeg * 0.5) * Math.PI) / 180;
       combatSystem.spawnSlashArc({
         x: this.x,
@@ -499,10 +535,14 @@ export class Hero {
         radius: def.range,
         arcDeg: def.arcDeg,
         color: "#38E4AE",
+        outerColor: "#A8FFDB",
+        step: 3,
         isCrescentSkill: true,
         swordSprite: this.spriteBank.sprites.sword
       });
-      combatSystem.addCameraShake(6, 0.18);
+      combatSystem.spawnShockwave(this.x, this.y, 135, "#38E4AE", 0.30);
+      combatSystem.spawnShockwave(this.x, this.y, 76, "#E2FCEF", 0.22);
+      combatSystem.addCameraShake(6.5, 0.20);
 
       for (const m of monsters) {
         if (m.dead) continue;
@@ -522,18 +562,21 @@ export class Hero {
         }
       }
     } else if (skillId === "talisman") {
-      // 2. 오방 부적진: 주변 적 최대 6기에게 추적 부적 연속 사출
+      // 2. 오방 부적진: 팔괘·부적 기운 파동이 감돌며 주변 적 최대 6기에게 추적 부적 연속 사출
       this.spawnHomingTalismans(def.maxTargets, def.dmgMult, monsters);
-      combatSystem.spawnShockwave(this.x, this.y, 110, "#38E4AE", 0.32);
+      combatSystem.spawnShockwave(this.x, this.y, 132, "#38E4AE", 0.36);
+      combatSystem.spawnShockwave(this.x, this.y, 82, "#FFD166", 0.28);
+      combatSystem.spawnHitSparks(this.x, this.y - 22, "#38E4AE", 10);
     } else if (skillId === "thunder") {
-      // 3. 천벌 사인뢰: 범위 내 적 머리 위 황금 벼락 낙하 + 1.5초 기절
+      // 3. 천벌 사인뢰: 검을 하늘로 치켜드는 낙뢰 소환 포즈 + 강화된 지면 낙뢰 진동
       const inRange = monsters
         .filter((m) => !m.dead && Math.hypot(m.x - this.x, m.y - this.y) <= def.range)
         .sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y))
         .slice(0, def.maxTargets);
 
-      combatSystem.spawnShockwave(this.x, this.y, def.range * 0.75, "#FFD166", 0.38);
-      combatSystem.addCameraShake(8, 0.22);
+      combatSystem.spawnShockwave(this.x, this.y, def.range * 0.82, "#FFD166", 0.40);
+      combatSystem.spawnShockwave(this.x, this.y, 92, "#FFFFFF", 0.24);
+      combatSystem.addCameraShake(10, 0.26);
 
       if (inRange.length === 0) {
         // 주변 적이 없을 때도 시각 연출 제공
@@ -686,7 +729,7 @@ export class Hero {
   }
 
   selectSpriteKey() {
-    if (this.isFever || this.skillCastTimer > 0 || (this.attackAnimTimer > 0 && this.comboIndex === 0)) {
+    if (this.isFever || this.skillCastTimer > 0 || this.attackAnimTimer > 0) {
       return "action";
     }
     if (this.facing === "up") return "back";
@@ -771,7 +814,7 @@ export class Hero {
       ctx.restore();
     }
 
-    // 4. 본체 스프라이트 (이동 바운스 5px + ±4° 기울기 + 0.08초 피격 화이트 플래시)
+    // 4. 본체 스프라이트 (이동 바운스 5px + 콤보 1·2·3타 단계별 체형 모션 + 도술 스킬 3종 시전 포즈)
     const spriteKey = this.selectSpriteKey();
     const useWhite = this.hitFlashTimer > 0;
     const img = useWhite
@@ -780,11 +823,108 @@ export class Hero {
 
     const bounceY = this.isMoving ? Math.abs(Math.sin(this.walkTime * 12)) * 5 : 0;
 
+    // 도술 스킬 시전 중 중심 파동·팔괘 기운·천벌 빛기둥 보조 연출
+    if (this.skillCastTimer > 0 && this.activeSkillId) {
+      const sp = Math.max(0, Math.min(1, 1 - this.skillCastTimer / Math.max(0.05, this.maxSkillCastDur)));
+      const fade = 1 - sp;
+      if (this.activeSkillId === "talisman") {
+        // 오방 부적진: 팔괘·부적 기운이 주인공 주위를 한 번 감돌며 확산
+        ctx.save();
+        ctx.translate(this.x, this.y - 16);
+        ctx.scale(1, 0.56);
+        ctx.rotate(sp * Math.PI * 1.6);
+        ctx.globalAlpha = fade * 0.85;
+        ctx.strokeStyle = "#38E4AE";
+        ctx.lineWidth = 3;
+        ctx.shadowColor = "#38E4AE";
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(0, 0, 34 + sp * 46, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#FFD166";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 24 + sp * 34, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (this.activeSkillId === "thunder") {
+        // 천벌 사인뢰: 하늘로 치켜든 검 주변 황금 낙뢰 빛기둥
+        ctx.save();
+        const beamH = 160;
+        const grad = ctx.createLinearGradient(this.x, this.y - 10, this.x, this.y - 10 - beamH);
+        grad.addColorStop(0, `rgba(255, 209, 102, ${(fade * 0.55).toFixed(2)})`);
+        grad.addColorStop(0.55, `rgba(255, 243, 196, ${(fade * 0.26).toFixed(2)})`);
+        grad.addColorStop(1, "rgba(255, 209, 102, 0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(this.x - 16, this.y - 10 - beamH, 32, beamH);
+        ctx.restore();
+      }
+    }
+
     if (img) {
       const tiltRad = this.isMoving
         ? Math.sin(this.walkTime * 12) * ((4 * Math.PI) / 180)
         : 0;
-      const attackLunge = this.attackAnimTimer > 0 ? -0.10 : 0;
+
+      let motionRot = 0;
+      let motionOffsetX = 0;
+      let motionOffsetY = 0;
+      let motionScaleX = 1;
+      let motionScaleY = 1;
+
+      if (this.skillCastTimer > 0 && this.activeSkillId) {
+        const sp = Math.max(0, Math.min(1, 1 - this.skillCastTimer / Math.max(0.05, this.maxSkillCastDur)));
+        const arcPulse = Math.sin(sp * Math.PI);
+        if (this.activeSkillId === "crescent") {
+          // 청염 반월참: 전방 크게 휘두르기
+          motionRot = -0.24 + sp * 0.44;
+          motionOffsetX = -arcPulse * 7;
+          motionOffsetY = -arcPulse * 5;
+          motionScaleX = 1 + arcPulse * 0.08;
+          motionScaleY = 1 + arcPulse * 0.05;
+        } else if (this.activeSkillId === "talisman") {
+          // 오방 부적진: 가볍게 떠오르며 부적 전개
+          motionRot = Math.sin(sp * Math.PI * 2) * 0.08;
+          motionOffsetY = -arcPulse * 8;
+          motionScaleX = 1 + arcPulse * 0.04;
+          motionScaleY = 1 + arcPulse * 0.06;
+        } else if (this.activeSkillId === "thunder") {
+          // 천벌 사인뢰: 검을 하늘로 치켜드는 소환 포즈
+          motionRot = 0.22 * arcPulse;
+          motionOffsetY = -arcPulse * 11;
+          motionScaleX = 1 - arcPulse * 0.03;
+          motionScaleY = 1 + arcPulse * 0.10;
+        }
+      } else if (this.attackAnimTimer > 0) {
+        const swingProgress = Math.max(0, Math.min(1, 1 - this.attackAnimTimer / Math.max(0.05, this.maxAttackAnimDur)));
+        const arcPulse = Math.sin(swingProgress * Math.PI);
+        if (this.lastAttackStep === 1) {
+          // 1타: 정면/측면 빠른 가로 후리기 (기울기 반전 + 가벼운 상체 전경)
+          motionRot = -0.22 + swingProgress * 0.36;
+          motionOffsetX = -arcPulse * 5;
+          motionOffsetY = -arcPulse * 2;
+          motionScaleX = 1 + arcPulse * 0.04;
+          motionScaleY = 1 - arcPulse * 0.02;
+        } else if (this.lastAttackStep === 2) {
+          // 2타: 반대 방향 역베기 스냅 (반대 각도 회전 + 탄력 바운스)
+          motionRot = 0.26 - swingProgress * 0.44;
+          motionOffsetX = -arcPulse * 6;
+          motionOffsetY = -arcPulse * 6;
+          motionScaleX = 1 + arcPulse * 0.05;
+          motionScaleY = 1 - arcPulse * 0.03;
+        } else {
+          // 3타(마무리 일격): 1.08배 순간 확대 팝 + 묵직한 하향 내리치기
+          motionRot = swingProgress < 0.32
+            ? 0.22 * (swingProgress / 0.32)
+            : 0.22 - ((swingProgress - 0.32) / 0.68) * 0.54;
+          motionOffsetX = -arcPulse * 9;
+          motionOffsetY = -arcPulse * 9;
+          const pop = 1 + arcPulse * 0.08;
+          motionScaleX = pop;
+          motionScaleY = pop;
+        }
+      }
 
       // action 시트는 가로폭이 넓고 역동적이므로 자연스러운 크기로 보정
       const targetH = spriteKey === "action" ? 102 : 94;
@@ -799,12 +939,17 @@ export class Hero {
       if (this.invincibleTimer > 0) {
         ctx.globalAlpha = Math.floor(this.invincibleTimer * 12) % 2 === 0 ? 0.38 : 0.85;
       }
-      ctx.translate(this.x, this.y - bounceY);
+      ctx.translate(this.x, this.y - bounceY + motionOffsetY);
       if (flipRight) ctx.scale(-1, 1);
-      ctx.rotate(tiltRad + attackLunge);
+      ctx.translate(motionOffsetX, 0);
+      ctx.rotate(tiltRad + motionRot);
+      ctx.scale(motionScaleX, motionScaleY);
 
-      if (this.isFever && !useWhite) {
+      if ((this.isFever || (this.skillCastTimer > 0 && this.activeSkillId === "thunder")) && !useWhite) {
         ctx.shadowColor = "#FFD166";
+        ctx.shadowBlur = 16;
+      } else if (this.skillCastTimer > 0 && !useWhite) {
+        ctx.shadowColor = "#38E4AE";
         ctx.shadowBlur = 14;
       }
 
