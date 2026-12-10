@@ -92,11 +92,14 @@ export class CombatSystem {
     const dealt = monster.takeDamage(rawDmg);
     hero.addMapaeGauge(HERO_CONFIG.mapaeSystem.gainPerHit);
 
-    // 넉백 적용
+    // 넉백 및 피격 탄성 반동(Hit React & Squash-Stretch) 적용
     const dx = monster.x - hero.x;
     const dy = monster.y - hero.y;
     const dist = Math.hypot(dx, dy) || 1;
     monster.applyKnockback(dx / dist, dy / dist, opts.knockback || 6);
+    if (typeof monster.triggerHitReact === "function") {
+      monster.triggerHitReact(dx / dist, dy / dist, isCrit);
+    }
 
     // 일일 던전 보너스 몬스터(엽전 궤짝 도깨비): 타격당 대량 엽전 파티클 및 실물 엽전 산란
     if (monster.isMimic) {
@@ -505,16 +508,20 @@ export class CombatSystem {
           hz.impactLife = 0.42;
 
           if (hz.kind === "thunder_wave") {
-            this.spawnShockwave(hz.x, hz.y, hz.radius, "#FFD166", 0.42);
+            this.spawnShockwave(hz.x, hz.y, hz.radius, "#FFD166", 0.44);
+            this.spawnShockwave(hz.x, hz.y, hz.radius * 0.58, "#FFFFFF", 0.28);
+            this.spawnHitSparks(hz.x, hz.y, "#FFD166", 18);
             for (let k = 0; k < 5; k++) {
               const a = (Math.PI * 2 * k) / 5 + Math.random() * 0.4;
               this.spawnLightningBolt(hz.x + Math.cos(a) * (hz.radius * 0.78), hz.y + Math.sin(a) * (hz.radius * 0.55));
             }
           } else {
-            this.spawnShockwave(hz.x, hz.y, hz.radius, "#FF4D6D", 0.35);
-            this.spawnHitSparks(hz.x, hz.y, hz.kind === "seal" ? "#FF3B30" : "#FFD166", 14);
+            const impactColor = hz.kind === "seal" ? "#FF3B30" : "#FFD166";
+            this.spawnShockwave(hz.x, hz.y, hz.radius * 1.12, "#FF4D6D", 0.38);
+            this.spawnShockwave(hz.x, hz.y, hz.radius * 0.65, impactColor, 0.26);
+            this.spawnHitSparks(hz.x, hz.y, impactColor, 18);
           }
-          this.addCameraShake(hz.kind === "thunder_wave" ? 8 : 6, 0.2);
+          this.addCameraShake(hz.kind === "thunder_wave" ? 9 : 7, 0.22);
 
           const dist = Math.hypot(hero.x - hz.x, hero.y - hz.y);
           if (dist <= hz.radius + hero.hurtboxRadius) {
@@ -793,6 +800,27 @@ export class CombatSystem {
 
       ctx.save();
       ctx.globalAlpha = alpha;
+
+      // 관인 / 천지 돌탑 착지 순간 방사형 지면 균열 연출
+      if (hz.triggered && !this.suppressVfx) {
+        ctx.save();
+        ctx.translate(hz.x, hz.y);
+        ctx.scale(1, 0.58);
+        ctx.strokeStyle = hz.kind === "seal" ? "rgba(255, 77, 109, 0.85)" : "rgba(255, 209, 102, 0.85)";
+        ctx.lineWidth = 2.4;
+        for (let c = 0; c < 6; c++) {
+          const ca = (Math.PI * 2 * c) / 6 + 0.25;
+          const rIn = 10;
+          const rOut = hz.radius * 0.92;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ca) * rIn, Math.sin(ca) * rIn);
+          ctx.lineTo(Math.cos(ca + 0.12) * (rOut * 0.52), Math.sin(ca + 0.12) * (rOut * 0.52));
+          ctx.lineTo(Math.cos(ca - 0.06) * rOut, Math.sin(ca - 0.06) * rOut);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       ctx.translate(hz.x, hz.y + fallY);
 
       if (hz.kind === "seal") {

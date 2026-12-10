@@ -47,6 +47,11 @@ export class Monster {
 
     this.dead = false;
     this.hitFlashTimer = 0;
+    this.hitReactTimer = 0;
+    this.hitReactDuration = 0.14;
+    this.hitReactDirX = 0;
+    this.hitReactDirY = 0;
+    this.hitReactIsCrit = false;
     this.stunTimer = 0;
     this.attackCooldown = 0.5 + Math.random() * 0.4;
     this.animSeed = Math.random() * 10;
@@ -61,7 +66,10 @@ export class Monster {
     this.patternCooldown = this.getInitialPatternCooldown();
     this.secondaryCooldown = 10.0; // 대도깨비 왕 10초 주기 금척 뇌전 파동
     this.telegraphTimer = 0;
+    this.telegraphDuration = 0.75;
     this.telegraphType = null;
+    this.bossCastTimer = 0;
+    this.bossCastColor = "#FFD166";
     this.dashTimer = 0;
     this.chargeDirX = 0;
     this.chargeDirY = 0;
@@ -101,6 +109,18 @@ export class Monster {
   }
 
   /**
+   * 피격 탄성 반동(Hit React & Squash-Stretch) 트리거
+   * knockbackImmune 보스도 완전히 굳지 않도록 미세 탄성 반동(25~35%)으로 타격감을 유지
+   */
+  triggerHitReact(dirX = 0, dirY = 0, isCrit = false) {
+    this.hitReactDuration = 0.14;
+    this.hitReactTimer = 0.14;
+    this.hitReactDirX = dirX;
+    this.hitReactDirY = dirY;
+    this.hitReactIsCrit = Boolean(isCrit);
+  }
+
+  /**
    * 피격 처리: 0.08초 화이트 플래시 및 외다리 씨름꾼 균형 상실 시 받는 피해 +30% 적용
    */
   takeDamage(amount) {
@@ -108,6 +128,9 @@ export class Monster {
     const dmg = Math.max(1, Math.round(amount * vulnMult));
     this.hp = Math.max(0, this.hp - dmg);
     this.hitFlashTimer = 0.08;
+    if (this.hitReactTimer <= 0) {
+      this.triggerHitReact(-this.facingX, 0, false);
+    }
     if (this.hp <= 0) {
       this.dead = true;
     }
@@ -119,6 +142,8 @@ export class Monster {
     this.animSeed += dt;
 
     if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+    if (this.hitReactTimer > 0) this.hitReactTimer = Math.max(0, this.hitReactTimer - dt);
+    if (this.bossCastTimer > 0) this.bossCastTimer = Math.max(0, this.bossCastTimer - dt);
     if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     if (this.calloutTimer > 0) this.calloutTimer = Math.max(0, this.calloutTimer - dt);
     if (this.vulnerableTimer > 0) this.vulnerableTimer = Math.max(0, this.vulnerableTimer - dt);
@@ -292,10 +317,12 @@ export class Monster {
       this.telegraphTimer -= dt;
       if (this.telegraphTimer <= 0) {
         if (this.telegraphType === "ssireum_charge") {
-          // 들배지기 돌진 개시
+          // 들배지기 돌진 개시: 전방 먼지·붉은 바람 폭발
           this.dashTimer = 0.48;
+          combatSystem.spawnShockwave(this.x, this.y, 82, "#FF4D6D", 0.26);
+          combatSystem.spawnHitSparks(this.x, this.y - 10, "#FF758F", 10);
         } else if (this.telegraphType === "imugi_poison_mist") {
-          // 수몰 독안개 장판 생성 (반경 130px, 초당 25 피해 + 5초간 명중 -30)
+          // 수몰 독안개 장판 생성 + 바닥 안개 확산 링
           combatSystem.spawnPoisonMistZone({
             x: this.x,
             y: this.y,
@@ -303,6 +330,8 @@ export class Monster {
             duration: 5.0,
             dps: 25
           });
+          combatSystem.spawnShockwave(this.x, this.y, 138, "#C77DFF", 0.36);
+          combatSystem.spawnShockwave(this.x, this.y, 92, "#FF4D6D", 0.28);
           this.showCallout("수몰 독안개! 눈앞이 흐려질 것이다!", 2.2);
         }
         this.telegraphType = null;
@@ -315,6 +344,9 @@ export class Monster {
       this.dashTimer -= dt;
       this.x += this.chargeDirX * (this.speed * 3.9) * dt;
       this.y += this.chargeDirY * (this.speed * 3.9) * dt;
+      if (Math.random() < dt * 28) {
+        combatSystem.spawnFootDust(this.x - this.chargeDirX * 16, this.y + 4, "#FF595E");
+      }
 
       const curDist = Math.hypot(hero.x - this.x, hero.y - this.y);
       if (curDist <= this.radius + hero.hurtboxRadius + 12 && this.attackCooldown <= 0) {
@@ -339,7 +371,10 @@ export class Monster {
       this.secondaryCooldown -= dt;
       if (this.secondaryCooldown <= 0 && dist < 380) {
         this.secondaryCooldown = 10.0;
+        this.bossCastTimer = 0.48;
+        this.bossCastColor = "#FFD166";
         this.showCallout("금척의 뇌전 파동!", 2.2);
+        combatSystem.spawnShockwave(this.x, this.y, 95, "#FFD166", 0.30);
         combatSystem.spawnThunderWaveHazard({
           x: this.x,
           y: this.y,
@@ -356,6 +391,7 @@ export class Monster {
       if (this.pattern === "ssireum_charge") {
         // 4.5초 주기 붉은 예고선 후 들배지기 돌진
         this.patternCooldown = 4.5;
+        this.telegraphDuration = 0.72;
         this.telegraphTimer = 0.72;
         this.telegraphType = "ssireum_charge";
         this.chargeDirX = dx / dist;
@@ -367,6 +403,7 @@ export class Monster {
       if (this.pattern === "imugi_poison_mist") {
         // 6초 주기 반경 130px 붉은 안개 예고 후 수몰 독안개 장판
         this.patternCooldown = 6.0;
+        this.telegraphDuration = 0.78;
         this.telegraphTimer = 0.78;
         this.telegraphType = "imugi_poison_mist";
         this.showCallout("용담의 붉은 물안개가 피어오른다...", 1.5);
@@ -376,7 +413,10 @@ export class Monster {
       if (this.pattern === "satto_seal_drop") {
         // 5초 주기 주인공 위치에 붉은 도장 원형 예고 후 거대 관인 낙하 (광역 피해 + 1.2초 기절)
         this.patternCooldown = 5.0;
+        this.bossCastTimer = 0.46;
+        this.bossCastColor = "#FF4D6D";
         this.showCallout("수탈 관인 낙하! 어명을 거역하느냐!", 1.8);
+        combatSystem.spawnShockwave(this.x, this.y, 82, "#FF4D6D", 0.28);
         combatSystem.spawnSealStrikeHazard({
           x: hero.x,
           y: hero.y,
@@ -391,7 +431,10 @@ export class Monster {
       if (this.pattern === "king_pagoda_thunder") {
         // 6초 주기 무작위 3곳 붉은 원 예고 후 천지 돌탑 낙하 (피해 + 1.0초 기절)
         this.patternCooldown = 6.0;
+        this.bossCastTimer = 0.46;
+        this.bossCastColor = "#FFD166";
         this.showCallout("천지 돌탑 낙하!", 1.8);
+        combatSystem.spawnShockwave(this.x, this.y, 88, "#FFD166", 0.28);
         for (let i = 0; i < 3; i++) {
           const offsetR = i === 0 ? 22 : 95 + Math.random() * 65;
           const ang = Math.random() * Math.PI * 2;
@@ -462,28 +505,40 @@ export class Monster {
 
   /**
    * 야행 광원(LightingSystem) 위쪽에 렌더링되어 어둠 속에서도 보스 위험 패턴이 명확히 보이는 바닥 예고선
+   * 예고 진행률(prog: 0->1)에 따라 위험 테두리와 내부 충전 게이지가 점차 선명해짐
    */
   renderTelegraph(ctx) {
     if (this.dead || this.telegraphTimer <= 0) return;
+    const prog = Math.max(0, Math.min(1, 1 - this.telegraphTimer / Math.max(0.1, this.telegraphDuration)));
     ctx.save();
     if (this.telegraphType === "ssireum_charge") {
       const ang = Math.atan2(this.chargeDirY, this.chargeDirX);
       ctx.translate(this.x, this.y);
       ctx.rotate(ang);
-      ctx.fillStyle = "rgba(217, 78, 52, 0.34)";
-      ctx.strokeStyle = "rgba(255, 95, 75, 0.96)";
-      ctx.lineWidth = 2.6;
+      ctx.fillStyle = `rgba(217, 78, 52, ${(0.18 + prog * 0.24).toFixed(2)})`;
+      ctx.strokeStyle = `rgba(255, 95, 75, ${(0.55 + prog * 0.45).toFixed(2)})`;
+      ctx.lineWidth = 2.0 + prog * 2.2;
       ctx.fillRect(0, -this.radius * 0.85, 245, this.radius * 1.7);
+      // 진행률에 따라 차오르는 돌진 충전 게이지
+      ctx.fillStyle = `rgba(255, 77, 109, ${(0.28 + prog * 0.34).toFixed(2)})`;
+      ctx.fillRect(0, -this.radius * 0.85, 245 * prog, this.radius * 1.7);
       ctx.strokeRect(0, -this.radius * 0.85, 245, this.radius * 1.7);
     } else if (this.telegraphType === "imugi_poison_mist") {
       ctx.translate(this.x, this.y);
       ctx.scale(1, 0.62);
-      ctx.fillStyle = "rgba(217, 78, 52, 0.28)";
-      ctx.strokeStyle = "rgba(255, 77, 109, 0.95)";
-      ctx.lineWidth = 3;
+      ctx.fillStyle = `rgba(180, 48, 120, ${(0.16 + prog * 0.22).toFixed(2)})`;
+      ctx.strokeStyle = `rgba(255, 77, 109, ${(0.5 + prog * 0.5).toFixed(2)})`;
+      ctx.lineWidth = 2.2 + prog * 2.4;
       ctx.beginPath();
       ctx.arc(0, 0, 130, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
+
+      // 안쪽에서 바깥으로 차오르는 보라·적자색 위험 확산 링
+      ctx.strokeStyle = `rgba(199, 125, 255, ${(0.55 + prog * 0.45).toFixed(2)})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(8, 130 * prog), 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.restore();
@@ -524,7 +579,7 @@ export class Monster {
     ctx.fill();
     ctx.restore();
 
-    // 2. 추출 스프라이트 렌더링 (보스 1.8x ~ 2.4x 스케일 + 0.08초 화이트 플래시)
+    // 2. 추출 스프라이트 렌더링 (보스 1.8x ~ 2.4x 스케일 + 피격 탄성 반동 + 보스 전조/시전 포즈)
     const bob = this.vulnerableTimer > 0
       ? 0
       : Math.abs(Math.sin(this.animSeed * (this.isMimic ? 11 : 6.2))) * (this.isBoss ? 5 : 4);
@@ -534,6 +589,72 @@ export class Monster {
 
     const useFlash = this.hitFlashTimer > 0;
     const drawH = this.getDrawHeight();
+
+    // 피격 반동(Hit React & Squash-Stretch)
+    let reactOffX = 0;
+    let reactOffY = 0;
+    let reactScaleX = 1;
+    let reactScaleY = 1;
+    if (this.hitReactTimer > 0) {
+      const p = Math.max(0, Math.min(1, 1 - this.hitReactTimer / Math.max(0.05, this.hitReactDuration)));
+      const env = Math.sin(p * Math.PI);
+      const mult = this.knockbackImmune ? 0.30 : (this.hitReactIsCrit ? 1.25 : 1.0);
+      reactOffX = this.hitReactDirX * (this.knockbackImmune ? 3.5 : 10) * env * mult;
+      reactOffY = this.hitReactDirY * (this.knockbackImmune ? 2.5 : 6) * env * mult;
+      const squashWave = Math.sin(p * Math.PI * 1.85) * (1 - p * 0.45);
+      reactScaleX = 1 + 0.16 * mult * squashWave;
+      reactScaleY = 1 - 0.14 * mult * squashWave;
+    }
+
+    // 보스 공격 전조(Telegraph) & 상단 기운 응축(bossCastTimer) 본체 포즈
+    let poseOffX = 0;
+    let poseOffY = 0;
+    let poseScaleX = 1;
+    let poseScaleY = 1;
+    if (this.telegraphTimer > 0) {
+      const prog = Math.max(0, Math.min(1, 1 - this.telegraphTimer / Math.max(0.1, this.telegraphDuration)));
+      if (this.telegraphType === "ssireum_charge") {
+        // 들배지기 돌진 예고: 몸을 낮추며 뒤로 살짝 당기는 wind-up 자세
+        poseOffX = -this.chargeDirX * 14 * prog;
+        poseOffY = -this.chargeDirY * 9 * prog + 5 * prog;
+        poseScaleX = 1 + 0.10 * prog;
+        poseScaleY = 1 - 0.13 * prog;
+      } else if (this.telegraphType === "imugi_poison_mist") {
+        // 수몰 독안개 예고: 보라·적자색 기운 응축 맥동
+        const pulse = Math.sin(this.animSeed * 18) * 0.05;
+        poseScaleX = 1 + pulse;
+        poseScaleY = 1 - pulse;
+        ctx.save();
+        ctx.translate(this.x, this.y - 24);
+        ctx.globalAlpha = 0.45 + prog * 0.45;
+        ctx.strokeStyle = "#C77DFF";
+        ctx.lineWidth = 2.6;
+        ctx.shadowColor = "#C77DFF";
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(18, 72 * (1 - prog * 0.55)), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (this.bossCastTimer > 0) {
+      // 관인 낙하 / 천지 돌탑 / 금척 뇌전 시전 순간 상단 기운 응축 연출
+      const cp = Math.max(0, Math.min(1, 1 - this.bossCastTimer / 0.46));
+      const lift = Math.sin(cp * Math.PI);
+      poseOffY = -lift * 9;
+      poseScaleX = 1 + lift * 0.06;
+      poseScaleY = 1 + lift * 0.08;
+      ctx.save();
+      ctx.translate(this.x, this.y - drawH * 0.65);
+      ctx.globalAlpha = (1 - cp) * 0.78;
+      ctx.strokeStyle = this.bossCastColor;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = this.bossCastColor;
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(12, 58 * (1 - cp * 0.7)), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (this.type === "monster_fire") {
       this.renderGhostFireWisp(ctx, bob, useFlash);
@@ -549,11 +670,12 @@ export class Monster {
         const shouldFlip = naturalRight ? this.facingX < 0 : this.facingX > 0;
 
         ctx.save();
-        ctx.translate(this.x, this.y - bob);
+        ctx.translate(this.x + reactOffX + poseOffX, this.y - bob + reactOffY + poseOffY);
         if (shouldFlip && this.type !== "monster_king") {
           ctx.scale(-1, 1);
         }
         ctx.rotate(wobbleTilt);
+        ctx.scale(reactScaleX * poseScaleX, reactScaleY * poseScaleY);
 
         if (this.isBoss && !useFlash) {
           ctx.shadowColor = this.vulnerableTimer > 0 ? "#FFD166" : "rgba(217, 78, 52, 0.65)";
