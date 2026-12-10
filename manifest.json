@@ -1,0 +1,19 @@
+{
+  "name": "어사출두 - 제1장 진안고원",
+  "short_name": "어사출두",
+  "description": "2.5D 탑다운 방치형 필드 액션 RPG - 진안고원의 밤안개 결계를 청염 사인검으로 평정하라",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B101B",
+  "theme_color": "#1B263B",
+  "icons": [
+    {
+      "src": "./assets/icons/mapae-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

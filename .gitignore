@@ -1,0 +1,9 @@
+# 임시 번들 및 OS/에디터 캐시 파일 제외
+eosa-code-bundle.txt
+*.zip
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
+__pycache__/
+*.pyc
