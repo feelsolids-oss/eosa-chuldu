@@ -596,24 +596,28 @@
         </div>
       </section>
 
-      <!-- [10] 진안군 15대 명소 기행 & 지역 설명 모달 -->
-      <section id="modal-region-guide" class="game-modal hidden" aria-label="진안 기행 지역 안내">
-        <div class="modal-header">
-          <div>
-            <h2>🗺️ 진안 기행 · 15대 명소 순찰 안내</h2>
-            <p class="modal-sub">진안군 11개 읍·면의 지형·설화와 괴이 출현 배경, 관문 수괴 정보를 확인하고 해금 구역으로 즉시 출두하세요.</p>
+      <!-- [10] 진안군 15대 명소 기행 & 지역 설명 모달 (조선 한지 · 암행일지 테마) -->
+      <section id="modal-region-guide" class="game-modal rg-hanji-modal hidden" aria-label="진안 기행 지역 안내">
+        <div class="modal-header rg-modal-header">
+          <div class="rg-header-title-wrap">
+            <div class="rg-kicker-row">
+              <span class="rg-red-stamp">鎭安紀行</span>
+              <span class="rg-kicker-text">야행어사 암행일지 · 진안군 15관문</span>
+            </div>
+            <h2 class="rg-serif-title">진안 기행록 (鎭安 紀行錄)</h2>
+            <p class="modal-sub rg-header-sub">진안군 11개 읍·면의 명소 설화와 괴이 출현 사유를 살피고, 해금된 관문으로 즉시 출정하십시오.</p>
           </div>
           <button class="modal-close" data-close-modal>×</button>
         </div>
-        <div class="modal-toolbar">
-          <div id="region-guide-tabs" class="filter-tabs">
-            <button class="filter-tab active" data-rgtab="all">전체 15관문</button>
-            <button class="filter-tab" data-rgtab="part1">제1부 (1-1~1-5)</button>
-            <button class="filter-tab" data-rgtab="part2">제2부 (2-1~2-5)</button>
-            <button class="filter-tab" data-rgtab="part3">제3부 (3-1~3-5)</button>
+        <div class="modal-toolbar rg-toolbar">
+          <div id="region-guide-tabs" class="filter-tabs rg-filter-tabs">
+            <button class="filter-tab active" data-rgtab="all">전체 (15)</button>
+            <button class="filter-tab" data-rgtab="part1">1부 진안·마이산 (1-1~1-5)</button>
+            <button class="filter-tab" data-rgtab="part2">2부 용담·계곡·고원 (2-1~2-5)</button>
+            <button class="filter-tab" data-rgtab="part3">3부 읍면·최심부 (3-1~3-5)</button>
           </div>
         </div>
-        <div class="modal-body">
+        <div class="modal-body rg-modal-body">
           <div id="region-guide-current" class="region-guide-current"></div>
           <div id="region-guide-list" class="region-guide-list"></div>
         </div>

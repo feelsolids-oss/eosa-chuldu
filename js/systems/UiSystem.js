@@ -1169,26 +1169,33 @@ export class UiSystem {
     const curStage = STAGES[st.stageIndex] || STAGES[0];
     const myCp = computeUnifiedCombatPower(this.game.hero?.stats, st.tier || 1);
 
-    // 1. 현재 순찰 지역 하이라이트 카드
+    // 1. 현재 순찰 지역 한지 요약서(암행일지 표지 카드)
     const curMobs = (curStage.monsters || []).map((m) => m.name).join(" · ");
     this.el.regionGuideCurrent.innerHTML = `
       <div class="rg-current-card">
-        <div class="rg-current-top">
-          <span class="rg-chapter-pill">${this.escapeHtml(curStage.chapter || "진안고원")}</span>
-          <span class="rg-progress-pill">해금 진행도 ${unlockedMax + 1} / ${STAGES.length} 관문</span>
-        </div>
-        <div class="rg-current-title">🚩 현재 순찰 중: ${this.escapeHtml(curStage.name)}</div>
-        <div class="rg-region-sub">📍 지리·명소 모티브: <strong>${this.escapeHtml(curStage.regionTitle || "진안고원")}</strong></div>
-        <p class="rg-lore-text">${this.escapeHtml(curStage.loreSummary || "")}</p>
-        <div class="rg-meta-box">
-          <div><strong>👾 몬스터 출현 배경:</strong> ${this.escapeHtml(curStage.monsterReason || "")}</div>
-          <div><strong>⚔️ 출몰 괴이:</strong> ${this.escapeHtml(curMobs)} &nbsp;|&nbsp; <strong>👹 관문 수괴:</strong> <span style="color:#FFD166;">${this.escapeHtml(curStage.boss?.name || "")}</span></div>
-          <div><strong>🎯 권장 명중:</strong> ${curStage.recAccuracy} &nbsp;|&nbsp; <strong>🔥 권장 전투력:</strong> ${(curStage.recPower || 0).toLocaleString()} (내 전투력: <span style="color:#38E4AE;">${myCp.toLocaleString()}</span>)</div>
+        <div class="rg-hanji-inner">
+          <div class="rg-current-top">
+            <div class="rg-current-badges">
+              <span class="rg-seal-pill">巡察中</span>
+              <span class="rg-chapter-pill">${this.escapeHtml(curStage.chapterLabel || curStage.chapter || "진안고원")}</span>
+            </div>
+            <span class="rg-progress-pill">관문 해금 ${unlockedMax + 1} / ${STAGES.length}</span>
+          </div>
+          <div class="rg-current-title">${this.escapeHtml(curStage.name)}</div>
+          <div class="rg-region-sub">명소·지형: <strong>${this.escapeHtml(curStage.regionTitle || "진안고원")}</strong></div>
+          <div class="rg-ink-divider"></div>
+          <p class="rg-lore-text">${this.escapeHtml(curStage.loreSummary || "")}</p>
+          <div class="rg-meta-box">
+            <div class="rg-meta-row"><span class="rg-meta-label">출현 사유</span><span class="rg-meta-val">${this.escapeHtml(curStage.monsterReason || "")}</span></div>
+            <div class="rg-meta-row"><span class="rg-meta-label">출몰 괴이</span><span class="rg-meta-val">${this.escapeHtml(curMobs)}</span></div>
+            <div class="rg-meta-row"><span class="rg-meta-label">관문 수괴</span><span class="rg-meta-val rg-boss-ink">${this.escapeHtml(curStage.boss?.name || "")}${curStage.boss?.titleTag ? ` — ${this.escapeHtml(curStage.boss.titleTag)}` : ""}</span></div>
+            <div class="rg-meta-row"><span class="rg-meta-label">권장 지표</span><span class="rg-meta-val">명중 <strong>${curStage.recAccuracy}</strong> · 권장 전투력 <strong>${(curStage.recPower || 0).toLocaleString()}</strong> <span class="rg-my-cp">(내 전투력 ${myCp.toLocaleString()})</span></span></div>
+          </div>
         </div>
       </div>
     `;
 
-    // 2. 15개 진안군 스테이지 필터 목록
+    // 2. 15개 진안군 스테이지 한지 기행 카드 목록
     const filtered = STAGES.filter((s) => {
       if (this.regionGuideFilter === "part1") return s.index >= 0 && s.index <= 4;
       if (this.regionGuideFilter === "part2") return s.index >= 5 && s.index <= 9;
@@ -1200,38 +1207,46 @@ export class UiSystem {
     for (const s of filtered) {
       const isUnlocked = s.index <= unlockedMax;
       const isCurrent = s.index === st.stageIndex;
-      const mobs = (s.monsters || []).map((m) => m.name).join(", ");
+      const mobs = (s.monsters || []).map((m) => m.name).join(" · ");
       const bossName = s.boss?.name || "관문 수괴";
       const bossTitle = s.boss?.titleTag ? ` (${s.boss.titleTag})` : "";
+      const prevStage = s.index > 0 ? STAGES[s.index - 1] : null;
+      const lockHint = prevStage ? `[${prevStage.id}] 수괴 토벌 시 해금` : "이전 관문 수괴 토벌 시 해금";
 
       html += `
-        <div class="rg-stage-card ${isCurrent ? "is-current" : ""} ${!isUnlocked ? "is-locked" : ""}">
-          <div class="rg-card-head">
-            <div>
-              <div class="rg-card-title">
-                ${!isUnlocked ? "🔒 " : isCurrent ? "🚩 " : "🗺️ "}
-                ${this.escapeHtml(s.name)}
+        <article class="rg-stage-card ${isCurrent ? "is-current" : ""} ${!isUnlocked ? "is-locked" : ""}">
+          <div class="rg-hanji-inner">
+            <div class="rg-card-head">
+              <div class="rg-card-title-col">
+                <div class="rg-card-kicker">${this.escapeHtml(s.chapterLabel || s.chapter || "")}</div>
+                <div class="rg-card-title">
+                  <span class="rg-stage-code">${this.escapeHtml(s.id)}</span>
+                  ${this.escapeHtml(s.name.replace(/^\d+-\d+\s*/, ""))}
+                </div>
+                <div class="rg-card-region">📍 ${this.escapeHtml(s.regionTitle || "진안군")}</div>
               </div>
-              <div class="rg-card-region">📍 ${this.escapeHtml(s.regionTitle || "진안군")} · ${this.escapeHtml(s.chapter || "")}</div>
+              <div class="rg-card-actions">
+                <span class="rg-stat-chip jade">명중 ${s.recAccuracy}</span>
+                <span class="rg-stat-chip gold">전투력 ${(s.recPower || 0).toLocaleString()}</span>
+                ${
+                  isCurrent
+                    ? `<span class="rg-now-badge">巡察中 · 순찰 중</span>`
+                    : isUnlocked
+                      ? `<button class="rg-deploy-btn" data-rg-go="${s.index}">출정 이동</button>`
+                      : `<span class="rg-lock-badge">🔒 미해금</span>`
+                }
+              </div>
             </div>
-            <div class="rg-card-actions">
-              <span class="rg-stat-chip">명중 ${s.recAccuracy}</span>
-              <span class="rg-stat-chip gold">권장 ${(s.recPower || 0).toLocaleString()}</span>
-              ${
-                isCurrent
-                  ? `<span class="rg-now-badge">순찰 중</span>`
-                  : isUnlocked
-                    ? `<button class="gold-btn small" data-rg-go="${s.index}">출두</button>`
-                    : `<span class="rg-lock-badge">미해금</span>`
-              }
+            <div class="rg-ink-divider subtle"></div>
+            <p class="rg-card-lore">${this.escapeHtml(s.loreSummary || "")}</p>
+            <div class="rg-card-detail">
+              <div class="rg-detail-row"><span class="rg-detail-key">괴이 출현</span><span>${this.escapeHtml(s.monsterReason || "")}</span></div>
+              <div class="rg-detail-row"><span class="rg-detail-key">주요 괴이</span><span>${this.escapeHtml(mobs)}</span></div>
+              <div class="rg-detail-row"><span class="rg-detail-key">관문 수괴</span><span class="rg-boss-ink">${this.escapeHtml(bossName)}${this.escapeHtml(bossTitle)}</span></div>
+              ${!isUnlocked ? `<div class="rg-detail-row rg-lock-note"><span class="rg-detail-key">해금 조건</span><span>🔒 ${this.escapeHtml(lockHint)}</span></div>` : ""}
             </div>
           </div>
-          <p class="rg-card-lore">${this.escapeHtml(s.loreSummary || "")}</p>
-          <div class="rg-card-detail">
-            <div><strong>출현 이유:</strong> ${this.escapeHtml(s.monsterReason || "")}</div>
-            <div><strong>일반 괴이:</strong> ${this.escapeHtml(mobs)} &nbsp;|&nbsp; <strong>수괴 보스:</strong> <span style="color:#FF8FA3;">${this.escapeHtml(bossName)}${this.escapeHtml(bossTitle)}</span></div>
-          </div>
-        </div>
+        </article>
       `;
     }
     this.el.regionGuideList.innerHTML = html;

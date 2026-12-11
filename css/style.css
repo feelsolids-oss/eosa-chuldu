@@ -2542,7 +2542,7 @@ html, body {
   display: block;
 }
 
-/* ===== 진안군 15대 명소 기행(지역 안내) HUD & 모달 스타일 ===== */
+/* ===== 진안군 15대 명소 기행(지역 안내) HUD & 조선 한지·야행어사 감성 모달 스타일 ===== */
 .stage-chapter-row {
   display: flex;
   align-items: center;
@@ -2582,176 +2582,415 @@ html, body {
   color: #ffd166;
 }
 
-.region-guide-current {
-  margin-bottom: 12px;
+/* 야행어사 감영·관아 남묵 프레임 (진안 기행 전용 스코프) */
+#modal-region-guide.rg-hanji-modal {
+  background: linear-gradient(165deg, #101826 0%, #152032 55%, #182234 100%);
+  border: 1.5px solid rgba(201, 151, 44, 0.58);
+  box-shadow:
+    0 24px 56px rgba(4, 8, 16, 0.85),
+    inset 0 0 0 1px rgba(30, 142, 122, 0.25);
 }
 
-.rg-current-card {
-  background: linear-gradient(155deg, rgba(24, 38, 62, 0.92), rgba(14, 22, 38, 0.96));
-  border: 1.5px solid rgba(56, 228, 174, 0.55);
-  border-radius: 12px;
+#modal-region-guide .rg-modal-header {
+  background: linear-gradient(180deg, rgba(12, 18, 30, 0.96), rgba(18, 28, 44, 0.92));
+  border-bottom: 1px solid rgba(201, 151, 44, 0.36);
+}
+
+#modal-region-guide .rg-kicker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+#modal-region-guide .rg-red-stamp {
+  display: inline-block;
+  font-family: "Noto Serif KR", "Batang", "Gungsuh", Georgia, serif;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #f9efe0;
+  background: #c83e2b;
+  border: 1px solid rgba(249, 239, 224, 0.45);
+  border-radius: 3px;
+  padding: 1px 6px;
+}
+
+#modal-region-guide .rg-kicker-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: #d7b76c;
+  letter-spacing: 0.04em;
+}
+
+#modal-region-guide .rg-serif-title {
+  font-family: "Noto Serif KR", "Batang", "Gungsuh", Georgia, serif;
+  font-size: 20px;
+  font-weight: 900;
+  color: #f6efe0;
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+
+#modal-region-guide .rg-header-sub {
+  color: #b7c4d6;
+  margin-top: 3px;
+}
+
+#modal-region-guide .rg-toolbar {
+  background: rgba(13, 20, 32, 0.94);
+  border-bottom: 1px solid rgba(201, 151, 44, 0.24);
+}
+
+#modal-region-guide .rg-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#modal-region-guide .rg-filter-tabs .filter-tab {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(24, 34, 52, 0.85);
+  border: 1px solid rgba(201, 151, 44, 0.28);
+  padding: 5px 10px;
+}
+
+#modal-region-guide .rg-filter-tabs .filter-tab.active {
+  background: linear-gradient(135deg, #c9972c, #a6781c);
+  color: #17120c;
+  border-color: #f0d284;
+  font-weight: 900;
+}
+
+#modal-region-guide .rg-modal-body {
+  background:
+    radial-gradient(circle at top right, rgba(30, 142, 122, 0.12), transparent 45%),
+    linear-gradient(180deg, rgba(16, 24, 38, 0.96), rgba(12, 18, 29, 0.98));
+  padding: 14px 16px 18px;
+}
+
+/* 따뜻한 조선 한지 지면 카드 공통 */
+#modal-region-guide .rg-current-card,
+#modal-region-guide .rg-stage-card {
+  position: relative;
+  border-radius: 10px;
+  padding: 5px;
+  background-color: #efe5ce;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(128, 102, 66, 0.035) 0px,
+      rgba(128, 102, 66, 0.035) 1px,
+      transparent 1px,
+      transparent 6px
+    ),
+    linear-gradient(165deg, #f6efe0 0%, #efe5ce 58%, #e8dcc2 100%);
+  border: 1.5px solid rgba(201, 151, 44, 0.65);
+  box-shadow: 0 8px 20px rgba(5, 10, 18, 0.36);
+  color: #1e1a16;
+}
+
+#modal-region-guide .rg-hanji-inner {
+  border: 1px dashed rgba(112, 88, 56, 0.34);
+  border-radius: 7px;
   padding: 12px 14px;
 }
 
-.rg-current-top {
+#modal-region-guide .region-guide-current {
+  margin-bottom: 14px;
+}
+
+#modal-region-guide .rg-current-card {
+  border: 2px solid #c9972c;
+  box-shadow:
+    0 10px 26px rgba(4, 9, 18, 0.48),
+    0 0 0 1px rgba(200, 62, 43, 0.24);
+}
+
+#modal-region-guide .rg-current-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
   margin-bottom: 6px;
 }
 
-.rg-chapter-pill {
-  font-size: 11px;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(255, 209, 102, 0.18);
-  color: #ffd166;
-  border: 1px solid rgba(255, 209, 102, 0.45);
+#modal-region-guide .rg-current-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
-.rg-progress-pill {
+#modal-region-guide .rg-seal-pill {
+  font-family: "Noto Serif KR", "Batang", Georgia, serif;
   font-size: 11px;
-  font-weight: 700;
-  color: #38e4ae;
-}
-
-.rg-current-title {
-  font-size: 16px;
   font-weight: 900;
-  color: #ffffff;
+  color: #fbf5ea;
+  background: #c83e2b;
+  border-radius: 3px;
+  padding: 2px 7px;
+  letter-spacing: 0.08em;
+}
+
+#modal-region-guide .rg-chapter-pill {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(201, 151, 44, 0.18);
+  color: #6f4e0c;
+  border: 1px solid rgba(201, 151, 44, 0.55);
+}
+
+#modal-region-guide .rg-progress-pill {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #146c5c;
+  background: rgba(30, 142, 122, 0.14);
+  border: 1px solid rgba(30, 142, 122, 0.35);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+#modal-region-guide .rg-current-title {
+  font-family: "Noto Serif KR", "Batang", "Gungsuh", Georgia, serif;
+  font-size: 18px;
+  font-weight: 900;
+  color: #1e1a16;
   margin-bottom: 3px;
 }
 
-.rg-region-sub {
+#modal-region-guide .rg-region-sub {
   font-size: 12px;
-  color: #93c5fd;
-  margin-bottom: 6px;
+  color: #1a6d5e;
+  font-weight: 700;
 }
 
-.rg-lore-text {
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: #e2e8f0;
-  margin: 0 0 8px 0;
+#modal-region-guide .rg-ink-divider {
+  height: 1px;
+  margin: 9px 0;
+  background: linear-gradient(
+    90deg,
+    rgba(30, 26, 22, 0.45),
+    rgba(201, 151, 44, 0.55) 45%,
+    rgba(30, 26, 22, 0.1)
+  );
 }
 
-.rg-meta-box {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 11.5px;
-  color: #cbd5e1;
-  background: rgba(8, 12, 22, 0.55);
-  border-radius: 8px;
-  padding: 8px 10px;
-}
-
-.region-guide-list {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.rg-stage-card {
-  background: rgba(17, 24, 39, 0.88);
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  border-radius: 10px;
-  padding: 10px 12px;
-}
-
-.rg-stage-card.is-current {
-  border-color: rgba(56, 228, 174, 0.72);
-  background: rgba(18, 36, 44, 0.9);
-}
-
-.rg-stage-card.is-locked {
+#modal-region-guide .rg-ink-divider.subtle {
+  margin: 7px 0;
   opacity: 0.72;
 }
 
-.rg-card-head {
+#modal-region-guide .rg-lore-text,
+#modal-region-guide .rg-card-lore {
+  font-family: "Noto Serif KR", "Batang", Georgia, serif;
+  font-size: 12.8px;
+  line-height: 1.58;
+  color: #2c241c;
+  margin: 0 0 9px 0;
+}
+
+#modal-region-guide .rg-meta-box,
+#modal-region-guide .rg-card-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.8px;
+  color: #3b3229;
+  background: rgba(94, 74, 46, 0.085);
+  border: 1px solid rgba(112, 88, 56, 0.22);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+#modal-region-guide .rg-meta-row,
+#modal-region-guide .rg-detail-row {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  line-height: 1.45;
+}
+
+#modal-region-guide .rg-meta-label,
+#modal-region-guide .rg-detail-key {
+  font-weight: 800;
+  color: #5a4630;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+#modal-region-guide .rg-boss-ink {
+  color: #a62b1b;
+  font-weight: 800;
+}
+
+#modal-region-guide .rg-my-cp {
+  color: #167463;
+  font-weight: 800;
+}
+
+#modal-region-guide .region-guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+#modal-region-guide .rg-stage-card.is-current {
+  border: 2px solid #1e8e7a;
+  box-shadow: 0 8px 22px rgba(30, 142, 122, 0.25);
+}
+
+#modal-region-guide .rg-stage-card.is-locked {
+  background-image: linear-gradient(165deg, #e7dfd0 0%, #dcd2be 100%);
+  border-color: rgba(130, 114, 92, 0.45);
+  opacity: 0.86;
+}
+
+#modal-region-guide .rg-card-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 5px;
   flex-wrap: wrap;
 }
 
-.rg-card-title {
-  font-size: 14px;
+#modal-region-guide .rg-card-kicker {
+  font-size: 10.5px;
   font-weight: 800;
-  color: #f8fafc;
+  color: #7c5b22;
+  margin-bottom: 2px;
 }
 
-.rg-card-region {
+#modal-region-guide .rg-card-title {
+  font-family: "Noto Serif KR", "Batang", "Gungsuh", Georgia, serif;
+  font-size: 15px;
+  font-weight: 900;
+  color: #1e1a16;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#modal-region-guide .rg-stage-code {
+  font-family: "Pretendard", "Malgun Gothic", sans-serif;
   font-size: 11px;
-  color: #94a3b8;
-  margin-top: 2px;
+  font-weight: 900;
+  color: #f6efe0;
+  background: #232c3d;
+  border-radius: 4px;
+  padding: 1px 6px;
 }
 
-.rg-card-actions {
+#modal-region-guide .rg-card-region {
+  font-size: 11.5px;
+  color: #1e7363;
+  font-weight: 700;
+  margin-top: 3px;
+}
+
+#modal-region-guide .rg-card-actions {
   display: flex;
   align-items: center;
   gap: 5px;
   flex-wrap: wrap;
 }
 
-.rg-stat-chip {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 2px 7px;
+#modal-region-guide .rg-stat-chip {
+  font-size: 10.8px;
+  font-weight: 800;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(56, 228, 174, 0.14);
-  color: #72efdd;
 }
 
-.rg-stat-chip.gold {
-  background: rgba(255, 209, 102, 0.14);
-  color: #ffd166;
+#modal-region-guide .rg-stat-chip.jade {
+  background: rgba(30, 142, 122, 0.14);
+  color: #136858;
+  border: 1px solid rgba(30, 142, 122, 0.35);
 }
 
-.rg-now-badge {
+#modal-region-guide .rg-stat-chip.gold {
+  background: rgba(201, 151, 44, 0.18);
+  color: #75510b;
+  border: 1px solid rgba(201, 151, 44, 0.45);
+}
+
+#modal-region-guide .rg-deploy-btn {
+  padding: 4px 11px;
+  border-radius: 6px;
+  border: 1px solid #966a16;
+  background: linear-gradient(135deg, #d7a63c, #b4821f);
+  color: #1c150c;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+#modal-region-guide .rg-deploy-btn:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+#modal-region-guide .rg-now-badge {
+  font-size: 11px;
+  font-weight: 900;
+  color: #fbf5ea;
+  background: #c83e2b;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+#modal-region-guide .rg-lock-badge {
   font-size: 11px;
   font-weight: 800;
-  color: #38e4ae;
-  padding: 2px 8px;
-  border: 1px solid rgba(56, 228, 174, 0.5);
+  color: #5b5044;
+  background: rgba(91, 80, 68, 0.14);
+  padding: 3px 9px;
+  border: 1px solid rgba(91, 80, 68, 0.32);
   border-radius: 999px;
 }
 
-.rg-lock-badge {
-  font-size: 11px;
+#modal-region-guide .rg-lock-note {
+  color: #8b2f21;
   font-weight: 700;
-  color: #94a3b8;
-  padding: 2px 8px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  border-radius: 999px;
-}
-
-.rg-card-lore {
-  font-size: 12px;
-  color: #e2e8f0;
-  margin: 0 0 6px 0;
-  line-height: 1.45;
-}
-
-.rg-card-detail {
-  font-size: 11px;
-  color: #cbd5e1;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  background: rgba(8, 12, 22, 0.45);
-  padding: 6px 8px;
-  border-radius: 6px;
 }
 
 @media (max-width: 600px) {
   .stage-lore-strip {
     max-width: calc(100vw - 36px);
     font-size: 10.5px;
+  }
+
+  #modal-region-guide .rg-serif-title {
+    font-size: 17px;
+  }
+
+  #modal-region-guide .rg-modal-body {
+    padding: 10px 10px 14px;
+  }
+
+  #modal-region-guide .rg-hanji-inner {
+    padding: 10px 11px;
+  }
+
+  #modal-region-guide .rg-meta-row,
+  #modal-region-guide .rg-detail-row {
+    grid-template-columns: 58px 1fr;
+    gap: 6px;
+    font-size: 11.2px;
+  }
+
+  #modal-region-guide .rg-card-actions {
+    width: 100%;
+    justify-content: flex-start;
+    margin-top: 4px;
   }
 }
 
