@@ -37,7 +37,8 @@ import { computeBulkUpgradePlan } from "./QuestAndNpcSystem.js";
 import { JINAN_REGIONS } from "../config/supabaseConfig.js";
 import {
   encodeSaveToBase64,
-  decodeSaveFromBase64
+  decodeSaveFromBase64,
+  computeUnifiedCombatPower
 } from "./CloudRankingSystem.js";
 import {
   getTowerFloorDef,
@@ -55,6 +56,7 @@ export class UiSystem {
     this.rankingTab = "personal"; // "personal" | "region" | "hopae"
     this.dungeonTab = "vault"; // "vault" | "tower"
     this.eventTab = "attendance"; // "attendance" | "mail"
+    this.regionGuideFilter = "all"; // "all" | "part1" | "part2" | "part3"
     this.upgradeBuyMode = 1; // 1 | 10 | "max"
     this.activeModalId = null;
     this._hudCache = {};
@@ -104,6 +106,9 @@ export class UiSystem {
       hudExpText: document.getElementById("hud-exp-text"),
 
       normalStageControls: document.getElementById("normal-stage-controls"),
+      stageChapterLabel: document.getElementById("stage-chapter-label"),
+      btnOpenRegionGuide: document.getElementById("btn-open-region-guide"),
+      stageLoreStrip: document.getElementById("stage-lore-strip"),
       stageSelect: document.getElementById("stage-select"),
       stageAccStatus: document.getElementById("stage-acc-status"),
 
@@ -231,6 +236,10 @@ export class UiSystem {
       modalOffline: document.getElementById("modal-offline"),
       modalRanking: document.getElementById("modal-ranking"),
       modalPwaShare: document.getElementById("modal-pwa-share"),
+      modalRegionGuide: document.getElementById("modal-region-guide"),
+      regionGuideTabs: document.getElementById("region-guide-tabs"),
+      regionGuideCurrent: document.getElementById("region-guide-current"),
+      regionGuideList: document.getElementById("region-guide-list"),
       rankingModalTabs: document.getElementById("ranking-modal-tabs"),
       btnRankingRefresh: document.getElementById("btn-ranking-refresh"),
       rtabPanelPersonal: document.getElementById("rtab-panel-personal"),
@@ -617,6 +626,23 @@ export class UiSystem {
     this.el.btnOpenDungeon.addEventListener("click", () => this.openModal("modal-dungeon"));
     if (this.el.btnOpenEvent) {
       this.el.btnOpenEvent.addEventListener("click", () => this.openModal("modal-event"));
+    }
+    if (this.el.btnOpenRegionGuide) {
+      this.el.btnOpenRegionGuide.addEventListener("click", () => this.openModal("modal-region-guide"));
+    }
+    if (this.el.stageLoreStrip) {
+      this.el.stageLoreStrip.addEventListener("click", () => this.openModal("modal-region-guide"));
+    }
+    if (this.el.regionGuideTabs) {
+      this.el.regionGuideTabs.querySelectorAll(".filter-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          this.regionGuideFilter = tab.dataset.rgtab || "all";
+          this.el.regionGuideTabs.querySelectorAll(".filter-tab").forEach((b) => {
+            b.classList.toggle("active", b === tab);
+          });
+          this.renderRegionGuideModal();
+        });
+      });
     }
 
     // 봉인탑 상단 HUD 귀환 & 연속 등반 토글
@@ -1091,7 +1117,8 @@ export class UiSystem {
       this.el.modalEvent,
       this.el.modalOffline,
       this.el.modalRanking,
-      this.el.modalPwaShare
+      this.el.modalPwaShare,
+      this.el.modalRegionGuide
     ].forEach((m) => {
       if (!m) return;
       const isTarget = m.id === modalId;
@@ -1126,6 +1153,92 @@ export class UiSystem {
     else if (this.activeModalId === "modal-offline") this.renderOfflineModal();
     else if (this.activeModalId === "modal-ranking") this.renderRankingModal(isPeriodic);
     else if (this.activeModalId === "modal-pwa-share") this.renderPwaShareModal(isPeriodic);
+    else if (this.activeModalId === "modal-region-guide") this.renderRegionGuideModal(isPeriodic);
+  }
+
+  renderRegionGuideModal(isPeriodic = false) {
+    if (isPeriodic) return;
+    if (!this.el.regionGuideCurrent || !this.el.regionGuideList) return;
+
+    const st = this.game.state;
+    const unlockedMax = Math.max(0, st.unlockedStageIndex || 0);
+    const curStage = STAGES[st.stageIndex] || STAGES[0];
+    const myCp = computeUnifiedCombatPower(this.game.hero?.stats, st.tier || 1);
+
+    // 1. 현재 순찰 지역 하이라이트 카드
+    const curMobs = (curStage.monsters || []).map((m) => m.name).join(" · ");
+    this.el.regionGuideCurrent.innerHTML = `
+      <div class="rg-current-card">
+        <div class="rg-current-top">
+          <span class="rg-chapter-pill">${this.escapeHtml(curStage.chapter || "진안고원")}</span>
+          <span class="rg-progress-pill">해금 진행도 ${unlockedMax + 1} / ${STAGES.length} 관문</span>
+        </div>
+        <div class="rg-current-title">🚩 현재 순찰 중: ${this.escapeHtml(curStage.name)}</div>
+        <div class="rg-region-sub">📍 지리·명소 모티브: <strong>${this.escapeHtml(curStage.regionTitle || "진안고원")}</strong></div>
+        <p class="rg-lore-text">${this.escapeHtml(curStage.loreSummary || "")}</p>
+        <div class="rg-meta-box">
+          <div><strong>👾 몬스터 출현 배경:</strong> ${this.escapeHtml(curStage.monsterReason || "")}</div>
+          <div><strong>⚔️ 출몰 괴이:</strong> ${this.escapeHtml(curMobs)} &nbsp;|&nbsp; <strong>👹 관문 수괴:</strong> <span style="color:#FFD166;">${this.escapeHtml(curStage.boss?.name || "")}</span></div>
+          <div><strong>🎯 권장 명중:</strong> ${curStage.recAccuracy} &nbsp;|&nbsp; <strong>🔥 권장 전투력:</strong> ${(curStage.recPower || 0).toLocaleString()} (내 전투력: <span style="color:#38E4AE;">${myCp.toLocaleString()}</span>)</div>
+        </div>
+      </div>
+    `;
+
+    // 2. 15개 진안군 스테이지 필터 목록
+    const filtered = STAGES.filter((s) => {
+      if (this.regionGuideFilter === "part1") return s.index >= 0 && s.index <= 4;
+      if (this.regionGuideFilter === "part2") return s.index >= 5 && s.index <= 9;
+      if (this.regionGuideFilter === "part3") return s.index >= 10 && s.index <= 14;
+      return true;
+    });
+
+    let html = "";
+    for (const s of filtered) {
+      const isUnlocked = s.index <= unlockedMax;
+      const isCurrent = s.index === st.stageIndex;
+      const mobs = (s.monsters || []).map((m) => m.name).join(", ");
+      const bossName = s.boss?.name || "관문 수괴";
+      const bossTitle = s.boss?.titleTag ? ` (${s.boss.titleTag})` : "";
+
+      html += `
+        <div class="rg-stage-card ${isCurrent ? "is-current" : ""} ${!isUnlocked ? "is-locked" : ""}">
+          <div class="rg-card-head">
+            <div>
+              <div class="rg-card-title">
+                ${!isUnlocked ? "🔒 " : isCurrent ? "🚩 " : "🗺️ "}
+                ${this.escapeHtml(s.name)}
+              </div>
+              <div class="rg-card-region">📍 ${this.escapeHtml(s.regionTitle || "진안군")} · ${this.escapeHtml(s.chapter || "")}</div>
+            </div>
+            <div class="rg-card-actions">
+              <span class="rg-stat-chip">명중 ${s.recAccuracy}</span>
+              <span class="rg-stat-chip gold">권장 ${(s.recPower || 0).toLocaleString()}</span>
+              ${
+                isCurrent
+                  ? `<span class="rg-now-badge">순찰 중</span>`
+                  : isUnlocked
+                    ? `<button class="gold-btn small" data-rg-go="${s.index}">출두</button>`
+                    : `<span class="rg-lock-badge">미해금</span>`
+              }
+            </div>
+          </div>
+          <p class="rg-card-lore">${this.escapeHtml(s.loreSummary || "")}</p>
+          <div class="rg-card-detail">
+            <div><strong>출현 이유:</strong> ${this.escapeHtml(s.monsterReason || "")}</div>
+            <div><strong>일반 괴이:</strong> ${this.escapeHtml(mobs)} &nbsp;|&nbsp; <strong>수괴 보스:</strong> <span style="color:#FF8FA3;">${this.escapeHtml(bossName)}${this.escapeHtml(bossTitle)}</span></div>
+          </div>
+        </div>
+      `;
+    }
+    this.el.regionGuideList.innerHTML = html;
+
+    this.el.regionGuideList.querySelectorAll("[data-rg-go]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.rgGo);
+        this.closeModal();
+        this.game.requestStageTransition(idx);
+      });
+    });
   }
 
   renderPwaShareModal(isPeriodic = false) {
@@ -2388,9 +2501,18 @@ export class UiSystem {
       if (this.el.towerStageControls) this.el.towerStageControls.classList.add("hidden");
       this.el.bossPanel.classList.remove("hidden");
 
-      const stage = STAGES[st.stageIndex];
+      const stage = STAGES[st.stageIndex] || STAGES[0];
       if (Number(this.el.stageSelect.value) !== st.stageIndex) {
         this.el.stageSelect.value = String(st.stageIndex);
+      }
+      if (c.stageIdxLore !== st.stageIndex) {
+        c.stageIdxLore = st.stageIndex;
+        if (this.el.stageChapterLabel) {
+          this.el.stageChapterLabel.textContent = stage.chapter || "진안고원 순찰";
+        }
+        if (this.el.stageLoreStrip) {
+          this.el.stageLoreStrip.textContent = `📍 ${stage.regionTitle || "진안고원"} — ${stage.loreSummary || ""}`;
+        }
       }
 
       const accDiff = stats.accuracy - stage.recAccuracy;

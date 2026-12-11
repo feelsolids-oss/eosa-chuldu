@@ -273,13 +273,15 @@ class EosaGame {
       merged.dungeonTickets = DAILY_DUNGEON.dailyMaxTickets;
     }
 
-    // 기존 세이브 호환: 보스 처치 기록 / 현재 사냥터 / 퀘스트 최고 도달 구역 / 기존 unlockedStageIndex 중 최댓값으로 해금 보정
+    // 기존 세이브 호환: 15개 관문 보스 처치 기록 / 현재 사냥터 / 퀘스트 최고 도달 구역 / 기존 unlockedStageIndex 중 최댓값으로 해금 보정
     const bossKills = merged.bossKills || {};
     let bossInferredUnlock = 0;
-    if ((bossKills.dokkaebi_ssireum || 0) > 0) bossInferredUnlock = Math.max(bossInferredUnlock, 1);
-    if ((bossKills.dokkaebi_fox || 0) > 0) bossInferredUnlock = Math.max(bossInferredUnlock, 2);
-    if ((bossKills.monster_imugi || 0) > 0) bossInferredUnlock = Math.max(bossInferredUnlock, 3);
-    if ((bossKills.monster_satto || 0) > 0) bossInferredUnlock = Math.max(bossInferredUnlock, 4);
+    for (let i = 0; i < STAGES.length - 1; i++) {
+      const bId = STAGES[i]?.boss?.id;
+      if (bId && (bossKills[bId] || 0) > 0) {
+        bossInferredUnlock = Math.max(bossInferredUnlock, i + 1);
+      }
+    }
 
     const parsedStageIdx = Math.max(0, Number(parsed.stageIndex) || 0);
     const parsedQuestMax = Math.max(0, Number(parsed.quest?.maxStageIndex) || 0);

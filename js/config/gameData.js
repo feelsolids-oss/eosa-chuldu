@@ -48,14 +48,22 @@ export const SUMMON_MONSTER_TEMPLATES = {
 };
 
 /**
- * 제1장 진안고원 5대 설화·탐관오리 토벌 사냥터
+ * 진안군 15대 명소·설화 기반 3부작 사냥터 (1-1 ~ 1-15)
+ * - 제1부 (1-1 ~ 1-5): 진안고원 초입 & 마이산 5대 설화
+ * - 제2부 (1-6 ~ 1-10): 용담호 수몰·범바위·운일암반일암·부귀·정천·주천 순찰
+ * - 제3부 (1-11 ~ 1-15): 백운·성수·마령·안천·약초 영지·천지 봉인 최종 결전
  */
 export const STAGES = [
   {
     id: "1-1",
     index: 0,
+    chapter: "제1부 · 진안고원 초입",
     name: "1-1 밤안개 장터 고개",
+    regionTitle: "진안읍 · 전통 오일장 고갯길",
     recAccuracy: 95,
+    recPower: 800,
+    loreSummary: "진안 읍내 장터로 이어지는 고갯길에 밤안개가 내려앉자, 장세를 뜯어내던 탐관오리 잔당과 장터 도깨비들이 출몰하기 시작했습니다.",
+    monsterReason: "세금 수탈에 원한이 맺힌 포졸귀와 장터 버려진 빗자루에 깃든 몽당비 도깨비가 길목을 막고 있습니다.",
     maxMonsters: 18,
     spawnInterval: 0.95,
     theme: {
@@ -131,8 +139,13 @@ export const STAGES = [
   {
     id: "1-2",
     index: 1,
+    chapter: "제1부 · 진안고원 초입",
     name: "1-2 하늘 삼나무 숲길",
+    regionTitle: "부귀면 초입 · 하늘 삼나무 숲",
     recAccuracy: 115,
+    recPower: 1450,
+    loreSummary: "하늘을 가릴 만큼 울창한 삼나무 숲길 너머에서 산삼 공물장을 위조하던 호방 여우가 귀화를 풀어 길손을 홀리고 있습니다.",
+    monsterReason: "짙은 숲 그늘에 모인 자색 도깨비불과 장난기 심한 몽당비 도깨비가 높은 회피로 어사의 눈을 속입니다.",
     maxMonsters: 20,
     spawnInterval: 0.88,
     theme: {
@@ -210,8 +223,13 @@ export const STAGES = [
   {
     id: "1-3",
     index: 2,
+    chapter: "제1부 · 진안고원 초입",
     name: "1-3 물안개 수몰 나루",
+    regionTitle: "용담면 초입 · 수몰 나루터",
     recAccuracy: 135,
+    recPower: 2300,
+    loreSummary: "용담호 새벽 물안개가 낮게 깔린 옛 나루터에, 가라앉은 환곡 장부의 원념과 흑린 이무기의 독기가 스며들었습니다.",
+    monsterReason: "환곡을 착복하던 아전귀와 수몰된 마을의 한을 품은 물안개 수귀가 나루터 곳곳에서 솟아오릅니다.",
     maxMonsters: 20,
     spawnInterval: 0.85,
     theme: {
@@ -289,8 +307,13 @@ export const STAGES = [
   {
     id: "1-4",
     index: 3,
+    chapter: "제1부 · 진안고원 초입",
     name: "1-4 구름 벼랑 바위골",
+    regionTitle: "주천면 초입 · 반일암 기암 협곡",
     recAccuracy: 160,
+    recPower: 3500,
+    loreSummary: "구름이 스쳐 가는 깎아지른 화강암 협곡에 흑사또가 백성의 고혈을 숨겨 두고, 바위 괴이들을 수문장으로 세웠습니다.",
+    monsterReason: "솥뚜껑을 방패 삼은 도깨비와 협곡 암반에 요기가 깃든 절벽 골렘이 좁은 바위길을 틀어막고 있습니다.",
     maxMonsters: 21,
     spawnInterval: 0.82,
     theme: {
@@ -367,8 +390,13 @@ export const STAGES = [
   {
     id: "1-5",
     index: 4,
+    chapter: "제1부 · 진안고원 초입",
     name: "1-5 천년 돌탑 봉우리",
+    regionTitle: "진안읍 · 마이산 탑사 천지탑",
     recAccuracy: 190,
+    recPower: 5100,
+    loreSummary: "천년의 기도가 서린 마이산 돌탑 봉우리에 대도깨비 왕이 신물 금척을 찬탈해 지맥을 어지럽히고 있습니다.",
+    monsterReason: "흑염에 오염된 석탑 수호병과 금척의 힘에 취한 흑염 도깨비 무사가 돌탑 마당을 배회합니다.",
     maxMonsters: 22,
     spawnInterval: 0.78,
     theme: {
@@ -440,6 +468,845 @@ export const STAGES = [
         { itemId: "millennium_moss_stone", chance: 0.85 },
         { itemId: "golden_geumcheok_shard", chance: 0.80 },
         { itemId: "maisan_tapsa_piece", chance: 0.80 }
+      ]
+    }
+  },
+  // ===== 제2부 (1-6 ~ 1-10): 용담호·범바위·운일암반일암·부귀·정천·주천 순찰 =====
+  {
+    id: "1-6",
+    index: 5,
+    chapter: "제2부 · 수몰·협곡 순찰",
+    name: "1-6 용담호 수몰 옛터",
+    regionTitle: "용담면 · 용담호 깊은 수몰 옛마을",
+    recAccuracy: 215,
+    recPower: 6800,
+    loreSummary: "마이산의 푸른 불기둥 이후 용담호 깊은 물밑 옛터에서 잠들어 있던 심연의 수기와 원혼들이 다시 수면 위로 떠올랐습니다.",
+    monsterReason: "수몰된 옛 관아 터에 남아 있던 환곡 아전귀와 심연의 수귀가 물안개를 틈타 상단을 습격합니다.",
+    maxMonsters: 22,
+    spawnInterval: 0.76,
+    theme: {
+      groundBase: "#0a1726",
+      groundTile: "#112438",
+      accentColor: "#38bdf8",
+      fogColor: "rgba(18, 68, 112, 0.28)",
+      propType: "river"
+    },
+    monsters: [
+      {
+        id: "monster_water_deep",
+        type: "monster_water",
+        name: "심연 수몰 수귀",
+        color: "#1b4965",
+        accent: "#38bdf8",
+        hp: 4900,
+        atk: 82,
+        evasion: 212,
+        speed: 98,
+        radius: 20,
+        exp: 340,
+        gold: [310, 430],
+        soulChance: 0.34,
+        drops: [
+          { itemId: "yongdam_black_scale", chance: 0.16 },
+          { itemId: "jinan_ginseng_root", chance: 0.12 }
+        ]
+      },
+      {
+        id: "monster_ajeon_deep",
+        type: "monster_ajeon",
+        name: "수몰 관아 아전귀",
+        color: "#5c2d50",
+        accent: "#ffd166",
+        hp: 5400,
+        atk: 88,
+        evasion: 218,
+        speed: 94,
+        radius: 20,
+        exp: 380,
+        gold: [340, 470],
+        soulChance: 0.35,
+        drops: [
+          { itemId: "hole_grain_measure", chance: 0.16 },
+          { itemId: "yongdam_black_scale", chance: 0.12 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_yongdam_abyss_imugi",
+      type: "monster_imugi",
+      name: "용담 심연 흑린 이무기",
+      titleTag: "수몰 옛터를 지배하는 심연의 용신",
+      color: "#0f2c4c",
+      accent: "#38bdf8",
+      hp: 96000,
+      atk: 98,
+      evasion: 222,
+      speed: 106,
+      radius: 40,
+      bossScale: 2.2,
+      knockbackImmune: true,
+      pattern: "imugi_poison_mist",
+      exp: 5200,
+      gold: [6200, 8100],
+      soulCount: 36,
+      drops: [
+        { itemId: "yongdam_black_scale", chance: 0.85 },
+        { itemId: "jinan_ginseng_root", chance: 0.75 }
+      ]
+    }
+  },
+  {
+    id: "1-7",
+    index: 6,
+    chapter: "제2부 · 수몰·협곡 순찰",
+    name: "1-7 범바위 험준 골짜기",
+    regionTitle: "동향면 · 범바위 산악 계곡",
+    recAccuracy: 240,
+    recPower: 9200,
+    loreSummary: "호랑이가 포효하던 동향면 범바위 골짜기에 요괴 무사단이 진을 치고 고원 산길을 통제하고 있습니다.",
+    monsterReason: "험준한 바위 절벽을 방패 삼은 솥뚜껑 도깨비와 거친 산세를 따라 내려온 흑염 무사들이 몰려듭니다.",
+    maxMonsters: 22,
+    spawnInterval: 0.75,
+    theme: {
+      groundBase: "#1e1918",
+      groundTile: "#2a2321",
+      accentColor: "#fb923c",
+      fogColor: "rgba(92, 52, 34, 0.24)",
+      propType: "cliff"
+    },
+    monsters: [
+      {
+        id: "dokkaebi_cauldron_tiger",
+        type: "dokkaebi_cauldron",
+        name: "범바위 철솥 도깨비",
+        color: "#6b705c",
+        accent: "#fb923c",
+        hp: 7600,
+        atk: 105,
+        evasion: 236,
+        speed: 86,
+        radius: 22,
+        exp: 480,
+        gold: [440, 600],
+        soulChance: 0.36,
+        drops: [
+          { itemId: "broken_yukmo_club", chance: 0.16 },
+          { itemId: "jeongcheon_persimmon_pack", chance: 0.14 }
+        ]
+      },
+      {
+        id: "monster_warrior_tiger",
+        type: "monster_warrior",
+        name: "범바위 흑염 무사",
+        color: "#3c096c",
+        accent: "#fb923c",
+        hp: 8400,
+        atk: 114,
+        evasion: 243,
+        speed: 100,
+        radius: 23,
+        exp: 530,
+        gold: [480, 660],
+        soulChance: 0.38,
+        drops: [
+          { itemId: "golden_geumcheok_shard", chance: 0.12 },
+          { itemId: "broken_corrupt_seal", chance: 0.14 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_tiger_rock_ssireum",
+      type: "dokkaebi_ssireum",
+      name: "범바위 철갑 씨름 수괴",
+      titleTag: "범바위 골짜기를 뒤흔드는 괴력 장사",
+      color: "#b45309",
+      accent: "#ffd166",
+      hp: 145000,
+      atk: 126,
+      evasion: 248,
+      speed: 108,
+      radius: 40,
+      bossScale: 2.2,
+      knockbackImmune: true,
+      pattern: "ssireum_charge",
+      exp: 7400,
+      gold: [8800, 11400],
+      soulCount: 42,
+      drops: [
+        { itemId: "broken_yukmo_club", chance: 0.85 },
+        { itemId: "jeongcheon_persimmon_pack", chance: 0.80 }
+      ]
+    }
+  },
+  {
+    id: "1-8",
+    index: 7,
+    chapter: "제2부 · 수몰·협곡 순찰",
+    name: "1-8 운일암반일암 협곡",
+    regionTitle: "주천면 · 운일암반일암 기암 계곡",
+    recAccuracy: 265,
+    recPower: 12400,
+    loreSummary: "하루 반나절만 해가 든다는 운일암반일암 깊은 계곡에서 고대 암반 수호 거신들이 흑염의 공명에 깨어났습니다.",
+    monsterReason: "해가 들지 않는 음지 암반에서 깨어난 절벽 골렘과 계곡 물보라 속 자색 도깨비불이 협곡을 메우고 있습니다.",
+    maxMonsters: 23,
+    spawnInterval: 0.74,
+    theme: {
+      groundBase: "#161b26",
+      groundTile: "#1f2636",
+      accentColor: "#a78bfa",
+      fogColor: "rgba(52, 62, 96, 0.26)",
+      propType: "cliff"
+    },
+    monsters: [
+      {
+        id: "monster_golem_canyon",
+        type: "monster_golem",
+        name: "운일암 거석 골렘",
+        color: "#475569",
+        accent: "#a78bfa",
+        hp: 11800,
+        atk: 132,
+        evasion: 262,
+        speed: 78,
+        radius: 24,
+        exp: 680,
+        gold: [620, 840],
+        soulChance: 0.38,
+        drops: [
+          { itemId: "millennium_moss_stone", chance: 0.16 },
+          { itemId: "broken_corrupt_seal", chance: 0.14 }
+        ]
+      },
+      {
+        id: "monster_fire_canyon",
+        type: "monster_fire",
+        name: "협곡 심연 도깨비불",
+        color: "#7c3aed",
+        accent: "#c4b5fd",
+        hp: 10600,
+        atk: 140,
+        evasion: 270,
+        speed: 102,
+        radius: 18,
+        isRanged: true,
+        attackRange: 225,
+        exp: 730,
+        gold: [660, 900],
+        soulChance: 0.40,
+        drops: [
+          { itemId: "fox_spirit_orb", chance: 0.16 },
+          { itemId: "millennium_moss_stone", chance: 0.13 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_unilam_golem_lord",
+      type: "monster_golem",
+      name: "반일암 기암 수호 거신",
+      titleTag: "협곡의 벼랑을 무너뜨리는 태고 거석",
+      color: "#334155",
+      accent: "#ffd166",
+      hp: 215000,
+      atk: 158,
+      evasion: 274,
+      speed: 88,
+      radius: 44,
+      bossScale: 2.35,
+      knockbackImmune: true,
+      pattern: "king_pagoda_thunder",
+      exp: 10500,
+      gold: [12200, 15800],
+      soulCount: 48,
+      drops: [
+        { itemId: "millennium_moss_stone", chance: 0.85 },
+        { itemId: "maisan_tapsa_piece", chance: 0.80 }
+      ]
+    }
+  },
+  {
+    id: "1-9",
+    index: 8,
+    chapter: "제2부 · 수몰·협곡 순찰",
+    name: "1-9 부귀 메타세콰이어 밤길",
+    regionTitle: "부귀면 · 모래재 메타세콰이어 가로수길",
+    recAccuracy: 295,
+    recPower: 16500,
+    loreSummary: "끝없이 이어진 부귀면 메타세콰이어 가로수길에 짙은 보랏빛 환술이 드리워져, 밤길을 지나는 어사들의 방향 감각을 빼앗습니다.",
+    monsterReason: "가로수길 사이를 떠도는 자색 귀화와 환술에 홀린 몽당비 도깨비 떼가 매복해 있습니다.",
+    maxMonsters: 23,
+    spawnInterval: 0.72,
+    theme: {
+      groundBase: "#161224",
+      groundTile: "#211a34",
+      accentColor: "#e879f9",
+      fogColor: "rgba(96, 36, 128, 0.25)",
+      propType: "forest"
+    },
+    monsters: [
+      {
+        id: "monster_fire_bugwi",
+        type: "monster_fire",
+        name: "모래재 환술 귀화",
+        color: "#a21caf",
+        accent: "#f0abfc",
+        hp: 16200,
+        atk: 168,
+        evasion: 294,
+        speed: 105,
+        radius: 18,
+        isRanged: true,
+        attackRange: 230,
+        exp: 940,
+        gold: [860, 1180],
+        soulChance: 0.40,
+        drops: [
+          { itemId: "fox_spirit_orb", chance: 0.17 },
+          { itemId: "forged_ginseng_ledger", chance: 0.15 }
+        ]
+      },
+      {
+        id: "dokkaebi_broom_bugwi",
+        type: "dokkaebi_broom",
+        name: "메타길 밤바람 도깨비",
+        color: "#7c2d12",
+        accent: "#e879f9",
+        hp: 17800,
+        atk: 176,
+        evasion: 298,
+        speed: 98,
+        radius: 19,
+        exp: 1020,
+        gold: [920, 1260],
+        soulChance: 0.42,
+        drops: [
+          { itemId: "forged_ginseng_ledger", chance: 0.17 },
+          { itemId: "old_paeraengi", chance: 0.15 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_bugwi_ninetail_fox",
+      type: "dokkaebi_fox",
+      name: "부귀 천년 구미 호방",
+      titleTag: "모래재 환술림의 천년 요호",
+      color: "#701a75",
+      accent: "#f0abfc",
+      hp: 310000,
+      atk: 195,
+      evasion: 306,
+      speed: 112,
+      radius: 38,
+      bossScale: 2.2,
+      knockbackImmune: false,
+      pattern: "fox_illusion",
+      exp: 14800,
+      gold: [17000, 22000],
+      soulCount: 56,
+      drops: [
+        { itemId: "fox_spirit_orb", chance: 0.90 },
+        { itemId: "forged_ginseng_ledger", chance: 0.85 }
+      ]
+    }
+  },
+  {
+    id: "1-10",
+    index: 9,
+    chapter: "제2부 · 수몰·협곡 순찰",
+    name: "1-10 정천·주천 고원 능선",
+    regionTitle: "정천면 · 주천면 고원 관로",
+    recAccuracy: 325,
+    recPower: 22000,
+    loreSummary: "정천면과 주천면을 잇는 고원 관로에 탐관오리 총관이 사병과 관군 망령을 집결시켜 세곡 수송로를 차단했습니다.",
+    monsterReason: "세곡을 가로채던 정예 포졸귀와 이중 장부를 쥔 환곡 아전귀가 능선 초소를 지키고 있습니다.",
+    maxMonsters: 23,
+    spawnInterval: 0.72,
+    theme: {
+      groundBase: "#1c1816",
+      groundTile: "#28221e",
+      accentColor: "#f59e0b",
+      fogColor: "rgba(96, 66, 28, 0.24)",
+      propType: "market"
+    },
+    monsters: [
+      {
+        id: "monster_pojol_ridge",
+        type: "monster_pojol",
+        name: "고원 관로 정예 포졸귀",
+        color: "#4a4e69",
+        accent: "#f59e0b",
+        hp: 24500,
+        atk: 210,
+        evasion: 322,
+        speed: 96,
+        radius: 20,
+        exp: 1320,
+        gold: [1200, 1650],
+        soulChance: 0.42,
+        drops: [
+          { itemId: "jeongcheon_persimmon_pack", chance: 0.18 },
+          { itemId: "broken_corrupt_seal", chance: 0.16 }
+        ]
+      },
+      {
+        id: "monster_ajeon_ridge",
+        type: "monster_ajeon",
+        name: "세곡 약탈 정예 아전귀",
+        color: "#6d3b5e",
+        accent: "#fbbf24",
+        hp: 26800,
+        atk: 224,
+        evasion: 328,
+        speed: 96,
+        radius: 20,
+        exp: 1450,
+        gold: [1300, 1780],
+        soulChance: 0.44,
+        drops: [
+          { itemId: "hole_grain_measure", chance: 0.18 },
+          { itemId: "jeongcheon_persimmon_pack", chance: 0.15 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_ridge_satto_chief",
+      type: "monster_satto",
+      name: "고원 수탈 흑사또 총관",
+      titleTag: "정천·주천 세곡 착복의 우두머리",
+      color: "#881337",
+      accent: "#ffd166",
+      hp: 450000,
+      atk: 245,
+      evasion: 334,
+      speed: 96,
+      radius: 42,
+      bossScale: 2.3,
+      knockbackImmune: true,
+      pattern: "satto_seal_drop",
+      exp: 21000,
+      gold: [24000, 31000],
+      soulCount: 64,
+      drops: [
+        { itemId: "broken_corrupt_seal", chance: 0.90 },
+        { itemId: "jeongcheon_persimmon_pack", chance: 0.85 }
+      ]
+    }
+  },
+  // ===== 제3부 (1-11 ~ 1-15): 백운·성수·마령·안천·약초 영지·최종 결전 =====
+  {
+    id: "1-11",
+    index: 10,
+    chapter: "제3부 · 진안 영산 결전",
+    name: "1-11 백운·성수 들녘 순찰로",
+    regionTitle: "백운면 · 성수면 고원 들녘",
+    recAccuracy: 360,
+    recPower: 29500,
+    loreSummary: "태조 이성계의 전설이 깃든 성수산 자락과 백운 들녘을 따라 흑염 군세가 진안읍을 향해 남하하고 있습니다.",
+    monsterReason: "들녘 초소를 짓밟은 중장갑 솥뚜껑 도깨비와 선봉 흑염 무사단이 순찰로를 점거했습니다.",
+    maxMonsters: 24,
+    spawnInterval: 0.70,
+    theme: {
+      groundBase: "#151d1a",
+      groundTile: "#1d2925",
+      accentColor: "#34d399",
+      fogColor: "rgba(28, 72, 56, 0.24)",
+      propType: "market"
+    },
+    monsters: [
+      {
+        id: "dokkaebi_cauldron_baekun",
+        type: "dokkaebi_cauldron",
+        name: "들녘 중갑 솥뚜껑 도깨비",
+        color: "#4d5e4a",
+        accent: "#34d399",
+        hp: 36500,
+        atk: 265,
+        evasion: 356,
+        speed: 90,
+        radius: 23,
+        exp: 1850,
+        gold: [1700, 2300],
+        soulChance: 0.44,
+        drops: [
+          { itemId: "old_paeraengi", chance: 0.18 },
+          { itemId: "jinan_ginseng_root", chance: 0.16 }
+        ]
+      },
+      {
+        id: "monster_warrior_baekun",
+        type: "monster_warrior",
+        name: "성수산 선봉 흑염 무사",
+        color: "#31105c",
+        accent: "#34d399",
+        hp: 39800,
+        atk: 282,
+        evasion: 364,
+        speed: 102,
+        radius: 23,
+        exp: 2020,
+        gold: [1850, 2500],
+        soulChance: 0.46,
+        drops: [
+          { itemId: "golden_geumcheok_shard", chance: 0.15 },
+          { itemId: "broken_yukmo_club", chance: 0.17 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_baekun_ssireum_general",
+      type: "dokkaebi_ssireum",
+      name: "들녘 약탈 외다리 대장군",
+      titleTag: "흑염 선봉대를 이끄는 파쇄 장수",
+      color: "#9a3412",
+      accent: "#34d399",
+      hp: 650000,
+      atk: 310,
+      evasion: 370,
+      speed: 110,
+      radius: 42,
+      bossScale: 2.3,
+      knockbackImmune: true,
+      pattern: "ssireum_charge",
+      exp: 29500,
+      gold: [33000, 42000],
+      soulCount: 74,
+      drops: [
+        { itemId: "broken_yukmo_club", chance: 0.90 },
+        { itemId: "jinan_ginseng_root", chance: 0.85 }
+      ]
+    }
+  },
+  {
+    id: "1-12",
+    index: 11,
+    chapter: "제3부 · 진안 영산 결전",
+    name: "1-12 마령·안천 험로 고개",
+    regionTitle: "마령면 · 안천면 첩첩산중 고개길",
+    recAccuracy: 395,
+    recPower: 39000,
+    loreSummary: "마령면과 안천면을 가르는 험준한 산악 고개에 검은 물안개와 귀화가 뒤엉켜 한 치 앞도 보이지 않는 결계가 쳐졌습니다.",
+    monsterReason: "고개 계곡의 짙은 안개에서 솟아난 정예 수귀와 매복한 자색 귀화가 통행로를 봉쇄했습니다.",
+    maxMonsters: 24,
+    spawnInterval: 0.70,
+    theme: {
+      groundBase: "#0f1722",
+      groundTile: "#172334",
+      accentColor: "#2dd4bf",
+      fogColor: "rgba(24, 68, 78, 0.29)",
+      propType: "forest"
+    },
+    monsters: [
+      {
+        id: "monster_water_ancheon",
+        type: "monster_water",
+        name: "안천 흑무 정예 수귀",
+        color: "#155e75",
+        accent: "#2dd4bf",
+        hp: 53000,
+        atk: 330,
+        evasion: 392,
+        speed: 100,
+        radius: 21,
+        exp: 2600,
+        gold: [2350, 3200],
+        soulChance: 0.46,
+        drops: [
+          { itemId: "yongdam_black_scale", chance: 0.18 },
+          { itemId: "fox_spirit_orb", chance: 0.16 }
+        ]
+      },
+      {
+        id: "monster_fire_maryeong",
+        type: "monster_fire",
+        name: "마령 고개 청자 귀화",
+        color: "#6d28d9",
+        accent: "#5eead4",
+        hp: 49500,
+        atk: 348,
+        evasion: 400,
+        speed: 106,
+        radius: 19,
+        isRanged: true,
+        attackRange: 235,
+        exp: 2800,
+        gold: [2550, 3450],
+        soulChance: 0.48,
+        drops: [
+          { itemId: "fox_spirit_orb", chance: 0.18 },
+          { itemId: "yongdam_black_scale", chance: 0.15 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_ancheon_twin_imugi",
+      type: "monster_imugi",
+      name: "안천 흑무 쌍두 이무기",
+      titleTag: "마령 고개의 검은 독안개 화신",
+      color: "#115e59",
+      accent: "#2dd4bf",
+      hp: 940000,
+      atk: 385,
+      evasion: 406,
+      speed: 108,
+      radius: 42,
+      bossScale: 2.3,
+      knockbackImmune: true,
+      pattern: "imugi_poison_mist",
+      exp: 42000,
+      gold: [46000, 58000],
+      soulCount: 86,
+      drops: [
+        { itemId: "yongdam_black_scale", chance: 0.92 },
+        { itemId: "fox_spirit_orb", chance: 0.85 }
+      ]
+    }
+  },
+  {
+    id: "1-13",
+    index: 12,
+    chapter: "제3부 · 진안 영산 결전",
+    name: "1-13 진안 홍삼 약초 영지",
+    regionTitle: "상전면 · 진안 고원 천년 약초골",
+    recAccuracy: 435,
+    recPower: 52000,
+    loreSummary: "진안 최고의 홍삼과 영초가 자라는 상전면 약초 영지를 탐욕스러운 흑사또 잔당이 점거해 영기를 빨아들이고 있습니다.",
+    monsterReason: "약초 영지의 정기를 흡수해 거대해진 절벽 골렘과 흑염에 물든 석탑 수호병이 영지를 지키고 있습니다.",
+    maxMonsters: 24,
+    spawnInterval: 0.68,
+    theme: {
+      groundBase: "#161d14",
+      groundTile: "#212c1e",
+      accentColor: "#a3e635",
+      fogColor: "rgba(44, 78, 32, 0.25)",
+      propType: "forest"
+    },
+    monsters: [
+      {
+        id: "monster_golem_herb",
+        type: "monster_golem",
+        name: "약초 영지 거석 골렘",
+        color: "#4b5563",
+        accent: "#a3e635",
+        hp: 78000,
+        atk: 410,
+        evasion: 432,
+        speed: 84,
+        radius: 24,
+        exp: 3650,
+        gold: [3300, 4450],
+        soulChance: 0.48,
+        drops: [
+          { itemId: "jinan_ginseng_root", chance: 0.20 },
+          { itemId: "millennium_moss_stone", chance: 0.16 }
+        ]
+      },
+      {
+        id: "monster_pagoda_herb",
+        type: "monster_pagoda",
+        name: "영지 수호 석탑병",
+        color: "#5b5575",
+        accent: "#bef264",
+        hp: 84000,
+        atk: 435,
+        evasion: 440,
+        speed: 92,
+        radius: 23,
+        exp: 3950,
+        gold: [3550, 4800],
+        soulChance: 0.50,
+        drops: [
+          { itemId: "jinan_ginseng_root", chance: 0.18 },
+          { itemId: "maisan_tapsa_piece", chance: 0.17 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_herb_greedy_satto",
+      type: "monster_satto",
+      name: "약초 영지 탐욕 흑사또",
+      titleTag: "천년 홍삼 영지를 독점한 탐관 수괴",
+      color: "#7f1d1d",
+      accent: "#a3e635",
+      hp: 1380000,
+      atk: 475,
+      evasion: 446,
+      speed: 98,
+      radius: 44,
+      bossScale: 2.35,
+      knockbackImmune: true,
+      pattern: "satto_seal_drop",
+      exp: 60000,
+      gold: [64000, 82000],
+      soulCount: 98,
+      drops: [
+        { itemId: "jinan_ginseng_root", chance: 0.95 },
+        { itemId: "broken_corrupt_seal", chance: 0.90 }
+      ]
+    }
+  },
+  {
+    id: "1-14",
+    index: 13,
+    chapter: "제3부 · 진안 영산 결전",
+    name: "1-14 마이산 천지 봉인 관문",
+    regionTitle: "진안읍 · 마이산 남부 천지탑 관문",
+    recAccuracy: 475,
+    recPower: 68000,
+    loreSummary: "진안고원의 최종 흑막이 숨어든 마이산 정상으로 오르는 마지막 천지 봉인 관문에서 정예 수호 군세가 최후의 저지선을 펼쳤습니다.",
+    monsterReason: "천지탑 지맥으로 강화된 정예 석탑 수호병과 친위 흑염 도깨비 무사가 관문을 빈틈없이 봉쇄합니다.",
+    maxMonsters: 25,
+    spawnInterval: 0.66,
+    theme: {
+      groundBase: "#191326",
+      groundTile: "#251c38",
+      accentColor: "#f43f5e",
+      fogColor: "rgba(96, 28, 62, 0.27)",
+      propType: "pagoda"
+    },
+    monsters: [
+      {
+        id: "monster_pagoda_gate",
+        type: "monster_pagoda",
+        name: "천지 관문 정예 석탑병",
+        color: "#584c78",
+        accent: "#f43f5e",
+        hp: 115000,
+        atk: 510,
+        evasion: 472,
+        speed: 94,
+        radius: 23,
+        exp: 5100,
+        gold: [4600, 6200],
+        soulChance: 0.52,
+        drops: [
+          { itemId: "maisan_tapsa_piece", chance: 0.20 },
+          { itemId: "millennium_moss_stone", chance: 0.18 }
+        ]
+      },
+      {
+        id: "monster_warrior_gate",
+        type: "monster_warrior",
+        name: "친위 흑염 도깨비 무사",
+        color: "#3b0764",
+        accent: "#fb7185",
+        hp: 126000,
+        atk: 545,
+        evasion: 482,
+        speed: 106,
+        radius: 24,
+        exp: 5600,
+        gold: [5000, 6800],
+        soulChance: 0.55,
+        drops: [
+          { itemId: "golden_geumcheok_shard", chance: 0.18 },
+          { itemId: "maisan_tapsa_piece", chance: 0.18 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_seal_gate_captain",
+      type: "monster_warrior",
+      name: "천지탑 흑염 수호대장",
+      titleTag: "금척 제단을 지키는 최후의 수문장",
+      color: "#4c0519",
+      accent: "#f43f5e",
+      hp: 2050000,
+      atk: 590,
+      evasion: 488,
+      speed: 108,
+      radius: 44,
+      bossScale: 2.35,
+      knockbackImmune: true,
+      pattern: "king_pagoda_thunder",
+      exp: 86000,
+      gold: [92000, 118000],
+      soulCount: 115,
+      drops: [
+        { itemId: "maisan_tapsa_piece", chance: 0.95 },
+        { itemId: "golden_geumcheok_shard", chance: 0.90 }
+      ]
+    }
+  },
+  {
+    id: "1-15",
+    index: 14,
+    chapter: "제3부 · 진안 영산 결전",
+    name: "1-15 진안고원 최종 결전처",
+    regionTitle: "마이산 암마이봉 정상 · 금척 제단",
+    recAccuracy: 520,
+    recPower: 90000,
+    loreSummary: "진안 11개 읍·면의 지맥이 하나로 모이는 마이산 정상 금척 제단에서, 모든 재앙의 근원인 태고 금척 대왕과 최후의 결전이 펼쳐집니다.",
+    monsterReason: "금척의 황금 번개를 품은 천지 석탑병과 불멸의 흑염 친위 무사들이 제단 사방을 호위합니다.",
+    maxMonsters: 25,
+    spawnInterval: 0.64,
+    theme: {
+      groundBase: "#14101f",
+      groundTile: "#211833",
+      accentColor: "#ffd166",
+      fogColor: "rgba(116, 76, 22, 0.26)",
+      propType: "pagoda"
+    },
+    monsters: [
+      {
+        id: "monster_warrior_final",
+        type: "monster_warrior",
+        name: "금척 친위 흑염 무사",
+        color: "#2e1065",
+        accent: "#ffd166",
+        hp: 172000,
+        atk: 640,
+        evasion: 516,
+        speed: 108,
+        radius: 24,
+        exp: 7400,
+        gold: [6600, 8900],
+        soulChance: 0.58,
+        drops: [
+          { itemId: "golden_geumcheok_shard", chance: 0.22 },
+          { itemId: "maisan_tapsa_piece", chance: 0.20 }
+        ]
+      },
+      {
+        id: "monster_pagoda_final",
+        type: "monster_pagoda",
+        name: "천지 제단 황금 석탑병",
+        color: "#524372",
+        accent: "#fde047",
+        hp: 185000,
+        atk: 680,
+        evasion: 526,
+        speed: 98,
+        radius: 24,
+        exp: 8000,
+        gold: [7100, 9600],
+        soulChance: 0.60,
+        drops: [
+          { itemId: "millennium_moss_stone", chance: 0.22 },
+          { itemId: "golden_geumcheok_shard", chance: 0.20 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_final_geumcheok_emperor",
+      type: "monster_king",
+      name: "진안 흑막 · 태고 금척 대왕",
+      titleTag: "진안고원 모든 요기를 통솔하는 최종 수괴",
+      color: "#4c1d95",
+      accent: "#ffd166",
+      hp: 3200000,
+      atk: 750,
+      evasion: 534,
+      speed: 106,
+      radius: 46,
+      bossScale: 2.5,
+      knockbackImmune: true,
+      pattern: "king_pagoda_thunder",
+      exp: 135000,
+      gold: [140000, 180000],
+      soulCount: 150,
+      drops: [
+        { itemId: "golden_geumcheok_shard", chance: 1.0 },
+        { itemId: "maisan_tapsa_piece", chance: 1.0 },
+        { itemId: "millennium_moss_stone", chance: 1.0 }
       ]
     }
   }

@@ -72,14 +72,18 @@
         </div>
       </div>
 
-      <!-- 중앙: 제1장 진안고원 사냥터 선택 & 권장 명중 비교 -->
+      <!-- 중앙: 진안군 15대 명소 사냥터 선택 & 권장 명중 비교 -->
       <div class="hud-stage-card">
         <div id="normal-stage-controls" class="stage-controls">
-          <div class="stage-chapter-label">제1장 진안고원</div>
+          <div class="stage-chapter-row">
+            <div id="stage-chapter-label" class="stage-chapter-label">제1부 · 진안고원 초입</div>
+            <button id="btn-open-region-guide" class="mini-btn region-guide-btn" title="진안군 15대 명소 기행·몬스터 배경 안내 보기">🗺️ 진안 기행</button>
+          </div>
           <div class="stage-select-row">
             <select id="stage-select" aria-label="사냥터 선택"></select>
             <span id="stage-acc-status" class="acc-status-tag ok">권장 명중 95 (적정)</span>
           </div>
+          <div id="stage-lore-strip" class="stage-lore-strip" title="클릭하여 진안 기행(15대 지역 안내) 열기">진안읍 오일장 고갯길에 밤안개가 내려앉아 장세 포졸귀와 도깨비가 출몰했습니다.</div>
         </div>
         <!-- 일일 던전 진행 중 표시 -->
         <div id="dungeon-stage-controls" class="dungeon-active-bar hidden">
@@ -585,6 +589,29 @@
             <button id="btn-download-share-card" class="gold-btn large">📥 초대 카드 PNG 저장</button>
             <button id="btn-native-share-card" class="sub-btn" style="padding: 11px 18px; font-size: 14px;">📤 공유하기</button>
           </div>
+        </div>
+      </section>
+
+      <!-- [10] 진안군 15대 명소 기행 & 지역 설명 모달 -->
+      <section id="modal-region-guide" class="game-modal hidden" aria-label="진안 기행 지역 안내">
+        <div class="modal-header">
+          <div>
+            <h2>🗺️ 진안 기행 · 15대 명소 순찰 안내</h2>
+            <p class="modal-sub">진안군 11개 읍·면의 지형·설화와 괴이 출현 배경, 관문 수괴 정보를 확인하고 해금 구역으로 즉시 출두하세요.</p>
+          </div>
+          <button class="modal-close" data-close-modal>×</button>
+        </div>
+        <div class="modal-toolbar">
+          <div id="region-guide-tabs" class="filter-tabs">
+            <button class="filter-tab active" data-rgtab="all">전체 15관문</button>
+            <button class="filter-tab" data-rgtab="part1">제1부 (1~5)</button>
+            <button class="filter-tab" data-rgtab="part2">제2부 (6~10)</button>
+            <button class="filter-tab" data-rgtab="part3">제3부 (11~15)</button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div id="region-guide-current" class="region-guide-current"></div>
+          <div id="region-guide-list" class="region-guide-list"></div>
         </div>
       </section>
     </div>

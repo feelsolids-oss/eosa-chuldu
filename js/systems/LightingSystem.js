@@ -31,7 +31,13 @@ export class LightingSystem {
   getAmbientPreset(stageDef, inDungeon) {
     if (inDungeon) return STAGE_AMBIENT_PRESETS.vault;
     const id = stageDef?.id || "1-1";
-    return STAGE_AMBIENT_PRESETS[id] || STAGE_AMBIENT_PRESETS["1-1"];
+    if (STAGE_AMBIENT_PRESETS[id]) return STAGE_AMBIENT_PRESETS[id];
+    const propType = stageDef?.theme?.propType || "market";
+    if (propType === "forest") return STAGE_AMBIENT_PRESETS["1-2"];
+    if (propType === "river") return STAGE_AMBIENT_PRESETS["1-3"];
+    if (propType === "cliff") return STAGE_AMBIENT_PRESETS["1-4"];
+    if (propType === "pagoda") return STAGE_AMBIENT_PRESETS["1-5"];
+    return STAGE_AMBIENT_PRESETS["1-1"];
   }
 
   /**

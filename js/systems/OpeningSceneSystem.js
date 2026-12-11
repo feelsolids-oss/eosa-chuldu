@@ -980,14 +980,19 @@ export class OpeningSceneSystem {
       }
     } else {
       const gateNum = (stage.index || 0) + 1;
-      const cleanName = stage.name.replace(/^\d-\d\s*/, "");
-      const mobNames = (stage.monsters || []).map((m) => m.name).join(" · ");
-      const bossLabel = stage.boss ? ` · 두목: ${stage.boss.name}` : "";
+      const cleanName = stage.name.replace(/^\d+-\d+\s*/, "");
+      const bossLabel = stage.boss ? `두목: ${stage.boss.name}` : "";
+      const loreBit = stage.loreSummary ? ` · ${stage.loreSummary}` : "";
 
-      if (this.el.gateChapterChip) this.el.gateChapterChip.textContent = "제1장 진안고원";
-      if (this.el.gateBannerTitle) this.el.gateBannerTitle.textContent = `제${gateNum}관문 · ${cleanName}`;
+      if (this.el.gateChapterChip) {
+        this.el.gateChapterChip.textContent = stage.chapter || "진안고원 순찰";
+      }
+      if (this.el.gateBannerTitle) {
+        this.el.gateBannerTitle.textContent = `제${gateNum}관문 · ${cleanName}`;
+      }
       if (this.el.gateBannerSub) {
-        this.el.gateBannerSub.textContent = `권장 명중 ${stage.recAccuracy}  |  주요 출몰 괴이: ${mobNames}${bossLabel}`;
+        this.el.gateBannerSub.textContent =
+          `${stage.regionTitle ? `[${stage.regionTitle}] ` : ""}권장 명중 ${stage.recAccuracy}${bossLabel ? ` · ${bossLabel}` : ""}${loreBit}`;
       }
     }
 
