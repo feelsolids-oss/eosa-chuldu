@@ -32,6 +32,7 @@ import {
   MAX_EQUIP_INVENTORY,
   getSlotEnhanceCost,
   getEquippedPowerSummary,
+  simulateEquipSwapDelta,
   formatItemStatLines,
   formatSubStatEntry
 } from "./EquipmentSystem.js";
@@ -61,6 +62,7 @@ export class UiSystem {
     this.regionGuideFilter = "all"; // "all" | "part1" | "part2" | "part3" | "ch2"
     this.equipTierFilter = "all"; // "all" | "high" | "low"
     this.equipRarityFilter = "all"; // "all" | "legendary" | "epic" | "low"
+    this.selectedCompareUid = null;
     this.upgradeBuyMode = 1; // 1 | 10 | "max"
     this.activeModalId = null;
     this._hudCache = {};
@@ -269,6 +271,7 @@ export class UiSystem {
       equipRarityFilters: document.getElementById("equip-rarity-filters"),
       equipSlotsGrid: document.getElementById("equip-slots-grid"),
       equipInvCount: document.getElementById("equip-inv-count"),
+      equipComparePanel: document.getElementById("equip-compare-panel"),
       equipInvGrid: document.getElementById("equip-inv-grid"),
 
       guardianModalTabs: document.getElementById("guardian-modal-tabs"),
@@ -1819,7 +1822,7 @@ export class UiSystem {
       this.el.equipSlotsGrid.appendChild(card);
     }
 
-    // 2. 하단 보유 장비 인벤토리 렌더링 (티어/등급 필터 · 비교 · 장착+재연마 바로가기 · 보호 잠금)
+    // 2. 하단 보유 장비 인벤토리 렌더링 (티어/등급 필터 · 실시간 비교 패널 · 장착+재연마 바로가기 · 보호 잠금)
     const filteredInv = eq.inventory.filter((it) => {
       if (this.equipTierFilter === "high" && (it.tier || 1) < 5) return false;
       if (this.equipTierFilter === "low" && (it.tier || 1) >= 5) return false;
@@ -1831,6 +1834,15 @@ export class UiSystem {
 
     this.el.equipInvCount.textContent = `${eq.inventory.length}`;
     this.el.equipInvGrid.innerHTML = "";
+
+    // 선택된 비교 아이템 유효성 검증 및 실시간 비교 패널 렌더링
+    const selectedItem = this.selectedCompareUid
+      ? eq.inventory.find((it) => it.uid === this.selectedCompareUid)
+      : null;
+    if (!selectedItem) {
+      this.selectedCompareUid = null;
+    }
+    this.renderEquipComparePanel(selectedItem);
 
     if (eq.inventory.length === 0) {
       this.el.equipInvGrid.innerHTML = `
@@ -1863,6 +1875,7 @@ export class UiSystem {
       const curMainVal = curEq ? Math.round((curEq.stats?.[pKey] || 0) * mainMult * 10) / 10 : 0;
       const mainDelta = Number((itemMainVal - curMainVal).toFixed(1));
       const tierBadge = EQUIP_TIER_LABELS[item.tier || 1] || `T${item.tier || 1}`;
+      const isSelected = this.selectedCompareUid === item.uid;
 
       const subHtml = Array.isArray(item.subStats) && item.subStats.length > 0
         ? `<div class="inv-substats-wrap">${item.subStats.map((sub) => {
@@ -1873,13 +1886,16 @@ export class UiSystem {
         : "";
 
       const card = document.createElement("div");
-      card.className = "codex-card";
-      card.style.borderColor = rarity.color;
+      card.className = `codex-card equip-inv-selectable${isSelected ? " is-selected" : ""}`;
+      card.style.borderColor = isSelected ? "#38E4AE" : rarity.color;
       card.innerHTML = `
         <div>
           <div class="equip-inv-card-top">
             <span class="equip-tier-badge tier-${item.tier || 1}">${tierBadge}</span>
-            <button class="equip-protect-btn ${item.protected ? "on" : ""}" data-inv-prot="${item.uid}" title="보호 ON 시 일괄 분해 제외">${item.protected ? "🛡️" : "🔓"}</button>
+            <div style="display:flex; align-items:center; gap:4px;">
+              <button class="sub-btn" style="padding:2px 6px; font-size:10px;" data-cmp-uid="${item.uid}">${isSelected ? "비교 중" : "🔍 비교"}</button>
+              <button class="equip-protect-btn ${item.protected ? "on" : ""}" data-inv-prot="${item.uid}" title="보호 ON 시 일괄 분해 제외">${item.protected ? "🛡️" : "🔓"}</button>
+            </div>
           </div>
           <div class="item-title" style="color:${rarity.color}">
             ${slotDef.emoji} [${rarity.name}] ${item.name}
@@ -1899,19 +1915,35 @@ export class UiSystem {
         </div>
       `;
 
-      card.querySelector(`[data-inv-prot="${item.uid}"]`).addEventListener("click", () => {
+      // 카드 클릭 시 실시간 비교 패널 열기
+      card.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        this.selectedCompareUid = isSelected ? null : item.uid;
+        this.renderEquipModal();
+      });
+      card.querySelector(`[data-cmp-uid="${item.uid}"]`).addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.selectedCompareUid = isSelected ? null : item.uid;
+        this.renderEquipModal();
+      });
+      card.querySelector(`[data-inv-prot="${item.uid}"]`).addEventListener("click", (e) => {
+        e.stopPropagation();
         es.toggleInventoryItemProtection(item.uid);
         this.renderEquipModal();
       });
-      card.querySelector(`[data-eq-uid="${item.uid}"]`).addEventListener("click", () => {
+      card.querySelector(`[data-eq-uid="${item.uid}"]`).addEventListener("click", (e) => {
+        e.stopPropagation();
         es.equipFromInventory(item.uid);
+        this.selectedCompareUid = null;
         this.renderEquipModal();
       });
       const btnEqReforge = card.querySelector(`[data-eq-reforge-uid="${item.uid}"]`);
       if (btnEqReforge) {
-        btnEqReforge.addEventListener("click", () => {
+        btnEqReforge.addEventListener("click", (e) => {
+          e.stopPropagation();
           const targetSlot = item.slot;
           if (es.equipFromInventory(item.uid)) {
+            this.selectedCompareUid = null;
             this._reforgeFlashSlot = targetSlot;
             this.renderEquipModal();
             if (this.el.equipSlotsGrid) {
@@ -1920,12 +1952,130 @@ export class UiSystem {
           }
         });
       }
-      card.querySelector(`[data-dis-uid="${item.uid}"]`).addEventListener("click", () => {
+      card.querySelector(`[data-dis-uid="${item.uid}"]`).addEventListener("click", (e) => {
+        e.stopPropagation();
         es.dismantleFromInventory(item.uid);
+        if (this.selectedCompareUid === item.uid) this.selectedCompareUid = null;
         this.renderEquipModal();
       });
 
       this.el.equipInvGrid.appendChild(card);
+    }
+  }
+
+  /**
+   * 착용 장비 vs 인벤토리 선택 장비 실시간 나란히 비교 패널
+   */
+  renderEquipComparePanel(selectedItem) {
+    const panel = this.el.equipComparePanel;
+    if (!panel) return;
+    if (!selectedItem) {
+      panel.classList.add("hidden");
+      panel.innerHTML = "";
+      return;
+    }
+
+    const cmp = simulateEquipSwapDelta(this.game.state, selectedItem);
+    if (!cmp) {
+      panel.classList.add("hidden");
+      return;
+    }
+
+    panel.classList.remove("hidden");
+    const slotDef = EQUIP_SLOTS[cmp.slotId];
+    const fmtSigned = (val, suffix = "") => {
+      const n = Number(val) || 0;
+      const cls = n > 0 ? "up" : n < 0 ? "down" : "flat";
+      const sign = n > 0 ? "+" : "";
+      const txt = Number.isInteger(n) ? `${sign}${n.toLocaleString()}${suffix}` : `${sign}${n.toFixed(1)}${suffix}`;
+      return `<span class="cmp-delta ${cls}">${txt}</span>`;
+    };
+
+    const renderItemCol = (label, item, isCandidate) => {
+      if (!item) {
+        return `
+          <div class="cmp-col empty">
+            <div class="cmp-col-head">${label}</div>
+            <div class="cmp-empty-msg">착용 중인 장비 없음</div>
+          </div>
+        `;
+      }
+      const rar = EQUIP_RARITIES[item.rarity] || EQUIP_RARITIES.common;
+      const tBadge = EQUIP_TIER_LABELS[item.tier || 1] || `T${item.tier || 1}`;
+      const lines = formatItemStatLines(item, cmp.slotLv);
+      const subHtml = Array.isArray(item.subStats) && item.subStats.length > 0
+        ? item.subStats.map((sub) => {
+            const info = formatSubStatEntry(sub);
+            const bHtml = info.badge ? `<span class="substat-badge ${info.grade}">${info.badge}</span>` : "";
+            return `<div style="color:${info.color}; font-size:11px;">${bHtml}${info.text}</div>`;
+          }).join("")
+        : `<div style="color:#64748b; font-size:11px;">각인 부옵션 없음</div>`;
+
+      return `
+        <div class="cmp-col ${isCandidate ? "candidate" : "current"}" style="border-color:${rar.color};">
+          <div class="cmp-col-head">
+            <span>${label}</span>
+            <span class="equip-tier-badge tier-${item.tier || 1}">${tBadge}</span>
+          </div>
+          <div class="cmp-item-name" style="color:${rar.color};">${slotDef.emoji} [${rar.name}] ${item.name}</div>
+          <div class="cmp-item-score">점수 ${item.score.toLocaleString()}</div>
+          <div class="cmp-stat-block">
+            ${lines.map((l) => `<div class="${l.isPrimary ? "equip-stat-primary" : ""}">${l.text}</div>`).join("")}
+          </div>
+          <div class="cmp-substat-block">${subHtml}</div>
+        </div>
+      `;
+    };
+
+    const d = cmp.deltas;
+    const subDeltaSpecs = [
+      ["체력", d.maxHp, ""],
+      ["명중", d.accuracy, ""],
+      ["공속", d.atkSpeedPct, "%"],
+      ["치확", d.critRatePct, "%"],
+      ["치피", d.critDmgPct, "%"],
+      ["수괴피해", d.bossDmgPct, "%"],
+      ["엽전획득", d.goldGainPct, "%"],
+      ["쿨감", d.skillCdPct, "%"]
+    ].filter(([, v]) => v !== 0);
+
+    const subDeltaHtml = subDeltaSpecs.length > 0
+      ? subDeltaSpecs.map(([k, v, suf]) => `<span class="cmp-sub-chip">${k} ${fmtSigned(v, suf)}</span>`).join("")
+      : `<span class="cmp-sub-chip">부옵션 변화 없음</span>`;
+
+    panel.innerHTML = `
+      <div class="cmp-header-bar">
+        <div class="cmp-delta-headline">
+          <span>⚔️ 공격력 변화 ${fmtSigned(d.atk)}</span>
+          <span class="cmp-sep">|</span>
+          <span>🔥 총 전투력 변화 ${fmtSigned(cmp.cpDelta)}</span>
+        </div>
+        <div class="cmp-header-btns">
+          <button id="btn-cmp-equip-now" class="gold-btn small">⚔️ 교체 장착</button>
+          <button id="btn-cmp-close" class="sub-btn" style="padding:4px 8px; font-size:11px;">✕</button>
+        </div>
+      </div>
+      <div class="cmp-grid">
+        ${renderItemCol("현재 착용 중", cmp.currentItem, false)}
+        ${renderItemCol("선택한 장비", cmp.candidateItem, true)}
+      </div>
+      <div class="cmp-subdelta-row">${subDeltaHtml}</div>
+    `;
+
+    const btnEquipNow = panel.querySelector("#btn-cmp-equip-now");
+    if (btnEquipNow) {
+      btnEquipNow.addEventListener("click", () => {
+        this.game.equipmentSystem.equipFromInventory(selectedItem.uid);
+        this.selectedCompareUid = null;
+        this.renderEquipModal();
+      });
+    }
+    const btnClose = panel.querySelector("#btn-cmp-close");
+    if (btnClose) {
+      btnClose.addEventListener("click", () => {
+        this.selectedCompareUid = null;
+        this.renderEquipModal();
+      });
     }
   }
 

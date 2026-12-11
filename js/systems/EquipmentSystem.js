@@ -457,6 +457,53 @@ export function getEquippedPowerSummary(saveState) {
 }
 
 /**
+ * 인벤토리 선택 장비 착용 시의 공격력·총 전투력·주요 부옵션 변화량 시뮬레이션 (원본 세이브 불변)
+ */
+export function simulateEquipSwapDelta(saveState, candidateItem) {
+  if (!saveState || !candidateItem) return null;
+  ensureEquipmentSaveState(saveState);
+  const eq = saveState.equipment;
+  const slotId = candidateItem.slot;
+  const currentItem = eq.equipped[slotId] || null;
+
+  const before = getEquippedPowerSummary(saveState);
+  const simState = {
+    ...saveState,
+    equipment: {
+      ...eq,
+      equipped: {
+        ...eq.equipped,
+        [slotId]: candidateItem
+      }
+    }
+  };
+  const after = getEquippedPowerSummary(simState);
+
+  const b0 = before.bonuses;
+  const b1 = after.bonuses;
+  return {
+    slotId,
+    slotLv: eq.slotLevels[slotId] || 0,
+    currentItem,
+    candidateItem,
+    cpDelta: after.combatPowerContribution - before.combatPowerContribution,
+    scoreDelta: computeItemScore(candidateItem) - (currentItem ? computeItemScore(currentItem) : 0),
+    deltas: {
+      atk: b1.atk - b0.atk,
+      maxHp: b1.maxHp - b0.maxHp,
+      def: b1.def - b0.def,
+      accuracy: b1.accuracy - b0.accuracy,
+      atkSpeedPct: Number(((b1.atkSpeedMult - b0.atkSpeedMult) * 100).toFixed(1)),
+      critRatePct: Number(((b1.critRateAdd - b0.critRateAdd) * 100).toFixed(1)),
+      critDmgPct: Number(((b1.critDmgAdd - b0.critDmgAdd) * 100).toFixed(1)),
+      bossDmgPct: Number(((b1.bossDmgMult - b0.bossDmgMult) * 100).toFixed(1)),
+      goldGainPct: Number(((b1.goldGainMult - b0.goldGainMult) * 100).toFixed(1)),
+      skillCdPct: Number(((b1.skillCdMult - b0.skillCdMult) * 100).toFixed(1))
+    }
+  };
+}
+
+/**
  * 슬롯 강화 증폭이 반영된 장비 옵션 문자열 배열 생성 (UI 표시용)
  */
 export function formatItemStatLines(item, slotLv = 0) {
