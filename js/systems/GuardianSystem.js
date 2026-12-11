@@ -244,6 +244,7 @@ export class GuardianSystem {
     this.dashVy = 0;
     this.isFeverRush = false;
     this.hipmangFeverFinaleDone = false;
+    this.priorityArrestTargets = [];
     this.dashHitSet = new Set();
     this.trails = [];
     this.windRings = [];
@@ -434,56 +435,72 @@ export class GuardianSystem {
   }
 
   /**
-   * 어사출두! 피버 발동 시 장착 수호령 고유 합동기 트리거
+   * 어사출두! 피버 발동 시 장착 수호령 고유 포박 연계 합동기 트리거
    */
-  onFeverTriggered() {
+  onFeverTriggered(arrestedTargets = []) {
     const spec = this.getEquippedSpec();
     const lvBonusMult = 1 + (this.getEquippedLevel() - 1) * 0.05;
+    this.priorityArrestTargets = Array.isArray(arrestedTargets) ? arrestedTargets.slice() : [];
 
     if (spec.id === "guardian_hyobi") {
-      // 범바위 뇌전 포효: 즉시 320% 광역 피해 + 1.5초 감전 기절 (피버 중반 1회 추가 발동 예약)
-      this.executeHyobiThunderRoar(lvBonusMult);
+      // 효비: 포박 중심부로 도약해 범바위 뇌전 포효 작렬 (포박 대상 추가 피해 + 감전 기절)
+      const aliveArrested = this.priorityArrestTargets.filter((m) => m && !m.dead);
+      if (aliveArrested.length > 0) {
+        let cx = 0;
+        let cy = 0;
+        for (const m of aliveArrested) {
+          cx += m.x;
+          cy += m.y;
+        }
+        this.x = cx / aliveArrested.length;
+        this.y = cy / aliveArrested.length;
+      }
+      this.executeHyobiThunderRoar(lvBonusMult, this.x, this.y);
       this.feverRoarPulseTimer = 4.8;
     } else {
-      // 청염 흑마 힙망: 즉시 화면 내 적 연속 관통 질주 개시
+      // 청염 흑마 힙망: 포박된 적 대열 사이를 고속 관통 질주 개시
       this.dashTimer = 0.02;
       this.isFeverRush = true;
       this.hipmangFeverFinaleDone = false;
     }
   }
 
-  executeHyobiThunderRoar(lvBonusMult = 1.0) {
+  executeHyobiThunderRoar(lvBonusMult = 1.0, centerX = null, centerY = null) {
     const hero = this.game.hero;
     const combat = this.game.combat;
     const monsters = this.game.monsters;
     const radius = 340;
+    const cx = centerX !== null ? centerX : this.x;
+    const cy = centerY !== null ? centerY : this.y;
     const suppressVfx = Boolean(combat?.suppressVfx);
 
     // 동심원 뇌전 충격파 3연타 & 효비 머리 위 황금 호랑이 영혼 문양 포효 연출
-    combat.spawnShockwave(this.x, this.y, radius, "#FFD166", 0.56);
-    combat.spawnShockwave(this.x, this.y, radius * 0.72, "#FF9F1C", 0.42);
+    combat.spawnShockwave(cx, cy, radius, "#FFD166", 0.56);
+    combat.spawnShockwave(cx, cy, radius * 0.72, "#FF9F1C", 0.42);
     combat.spawnShockwave(hero.x, hero.y, radius * 0.46, "#FFFFFF", 0.30);
     if (!suppressVfx) {
       this.roarEmblems.push({
-        x: this.x,
-        y: this.y - 54,
+        x: cx,
+        y: cy - 54,
         life: 0.78,
         maxLife: 0.78
       });
     }
     combat.addCameraShake(9.5, 0.30);
-    combat.spawnFloatingText(this.x, this.y - 68, "🐯 범바위 뇌전 포효!", "#FFD166", 17, true);
+    combat.spawnFloatingText(cx, cy - 68, "🐯 범바위 뇌전 포효!", "#FFD166", 17, true);
 
     let boltCount = 0;
     for (const m of monsters) {
       if (m.dead) continue;
-      if (Math.hypot(m.x - hero.x, m.y - hero.y) <= radius) {
+      const inRoarRange = Math.hypot(m.x - cx, m.y - cy) <= radius || Math.hypot(m.x - hero.x, m.y - hero.y) <= radius;
+      if (inRoarRange) {
         if (boltCount < 8) {
           combat.spawnLightningBolt(m.x, m.y);
           boltCount++;
         }
+        const arrestSynergy = m.arrestTimer > 0 ? 1.25 : 1.0;
         const landed = combat.resolveHeroAttack(hero, m, {
-          dmgMult: 3.20 * lvBonusMult,
+          dmgMult: 3.20 * lvBonusMult * arrestSynergy,
           knockback: 14,
           isSkill: true,
           hitColor: "#FFD166"
@@ -742,7 +759,10 @@ export class GuardianSystem {
     this.dashTimer -= dt;
     if (this.dashTimer <= 0) {
       this.dashHitSet.clear();
-      const alive = monsters.filter((m) => !m.dead && Math.hypot(m.x - hero.x, m.y - hero.y) < 440);
+      const aliveArrested = (this.priorityArrestTargets || []).filter((m) => m && !m.dead && m.arrestTimer > 0);
+      const alive = aliveArrested.length > 0
+        ? aliveArrested
+        : monsters.filter((m) => !m.dead && Math.hypot(m.x - hero.x, m.y - hero.y) < 440);
       let tx = hero.x + Math.cos(this.animTime * 4) * 150;
       let ty = hero.y + Math.sin(this.animTime * 4) * 120;
       if (alive.length > 0) {
@@ -790,8 +810,9 @@ export class GuardianSystem {
       if (m.dead || this.dashHitSet.has(m.uid)) continue;
       if (Math.hypot(m.x - this.x, m.y - this.y) <= m.radius + 28) {
         this.dashHitSet.add(m.uid);
+        const arrestSynergy = m.arrestTimer > 0 ? 1.2 : 1.0;
         combat.resolveHeroAttack(hero, m, {
-          dmgMult: 1.45 * lvBonusMult,
+          dmgMult: 1.45 * lvBonusMult * arrestSynergy,
           knockback: 10,
           isSkill: true,
           hitColor: "#38E4AE"

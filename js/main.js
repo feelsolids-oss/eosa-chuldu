@@ -708,12 +708,16 @@ class EosaGame {
   }
 
   manualTriggerFever() {
-    const ok = this.hero.tryTriggerFever(this.combat, () => {
-      this.recalculateHeroStats(true);
-      this.ui.showFeverBanner();
-      if (this.battleCinema) this.battleCinema.triggerChulduCutIn();
-      if (this.audioSystem) this.audioSystem.playChuldu();
-    });
+    const ok = this.hero.tryTriggerFever(
+      this.combat,
+      () => {
+        this.recalculateHeroStats(true);
+        this.ui.showFeverBanner();
+        if (this.battleCinema) this.battleCinema.triggerChulduCutIn();
+        if (this.audioSystem) this.audioSystem.playChuldu();
+      },
+      this.monsters
+    );
     if (!ok && !this.hero.isFever) {
       this.ui.showToast("마패 게이지가 아직 가득 차지 않았습니다.");
     }

@@ -29,6 +29,7 @@ export class CombatSystem {
     this.shockwaves = [];
     this.lightningBolts = [];
     this.particles = [];
+    this.arrestSoldiers = [];
 
     // 적 원거리 투사체 및 5대 보스 설화 기믹 장판/낙하물
     this.enemyProjectiles = [];
@@ -40,6 +41,71 @@ export class CombatSystem {
     this.enemyProjectiles.length = 0;
     this.poisonZones.length = 0;
     this.groundHazards.length = 0;
+    this.arrestSoldiers.length = 0;
+  }
+
+  /**
+   * 어사출두! 발동 시 야행청 병졸 6~8기 우르르 진입 & 붉은 포승줄 포박 (최대 8기, 보스 우선)
+   * 절전 모드(suppressVfx === true)에서도 포박 판정과 보스 +25% 증폭은 100% 동일하게 동작
+   */
+  triggerChulduArrestSquad(hero, monsters = []) {
+    const alive = (monsters || []).filter(
+      (m) => !m.dead && Math.hypot(m.x - hero.x, m.y - hero.y) <= 380
+    );
+    alive.sort((a, b) => {
+      if (a.isBoss !== b.isBoss) return a.isBoss ? -1 : 1;
+      return Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y);
+    });
+    const targets = alive.slice(0, 8);
+
+    for (const m of targets) {
+      m.applyArrest(m.isBoss ? 2.4 : 2.2);
+    }
+
+    if (this.suppressVfx) {
+      return targets;
+    }
+
+    // 4방위 외곽에서 6~8기 야행청 병졸(횃불/창/포승줄)이 0.25초간 빠르게 집결
+    const squadCount = Math.max(6, Math.min(8, targets.length > 0 ? Math.max(6, targets.length) : 6));
+    const entryAngles = [
+      Math.PI * 0.15, Math.PI * 0.85, Math.PI * 1.15, Math.PI * 1.85,
+      0, Math.PI, Math.PI * 0.5, Math.PI * 1.5
+    ];
+
+    for (let i = 0; i < squadCount; i++) {
+      const target = targets.length > 0 ? targets[i % targets.length] : null;
+      const baseAng = entryAngles[i % entryAngles.length] + (Math.random() - 0.5) * 0.25;
+      const startX = hero.x + Math.cos(baseAng) * (310 + Math.random() * 65);
+      const startY = hero.y + Math.sin(baseAng) * (240 + Math.random() * 55);
+      const goalX = target
+        ? target.x + Math.cos(baseAng) * (target.radius + 36)
+        : hero.x + Math.cos(baseAng) * 110;
+      const goalY = target
+        ? target.y + Math.sin(baseAng) * (target.radius + 26)
+        : hero.y + Math.sin(baseAng) * 88;
+
+      this.arrestSoldiers.push({
+        x: startX,
+        y: startY,
+        startX,
+        startY,
+        goalX,
+        goalY,
+        target,
+        facingRight: goalX > startX,
+        prop: i % 2 === 0 ? "torch" : "spear",
+        rushDur: 0.25,
+        age: 0,
+        maxLife: 1.55
+      });
+    }
+
+    if (targets.length > 0) {
+      this.spawnFloatingText(hero.x, hero.y - 86, `🪢 어사출두! ${targets.length}기 포승줄 포박!`, "#FFD166", 17, true);
+    }
+    this.spawnShockwave(hero.x, hero.y, 260, "#FF4D6D", 0.36);
+    return targets;
   }
 
   /**
@@ -167,6 +233,26 @@ export class CombatSystem {
         kind: "gold",
         amount: i === coinStacks - 1 ? Math.max(1, drops.goldAmount - perStack * (coinStacks - 1)) : perStack
       });
+    }
+
+    // 포박 상태 또는 어사출두! 피버 중 처치 시 은닉 엽전 색출 보너스 (+25% 추가 지급)
+    if (monster.arrestTimer > 0 || monster.isArrested || hero.isFever) {
+      const hiddenGold = Math.max(2, Math.round(drops.goldAmount * 0.25));
+      this.spawnLootObject(monster.x, monster.y - 8, {
+        kind: "gold",
+        amount: hiddenGold
+      });
+      this.spawnHitSparks(monster.x, monster.y - 16, "#FFD166", 8);
+      if (monster.isBoss || Math.random() < 0.35) {
+        this.spawnFloatingText(
+          monster.x,
+          monster.y - monster.radius * 2.2,
+          `🪙 은닉 엽전 색출 +${hiddenGold}`,
+          "#FFD166",
+          13,
+          monster.isBoss
+        );
+      }
     }
 
     // 도깨비 혼불 드랍
@@ -596,6 +682,28 @@ export class CombatSystem {
       }
     }
 
+    // 4.5. 어사출두 야행청 병졸 우르르 집결 애니메이션 업데이트
+    for (let i = this.arrestSoldiers.length - 1; i >= 0; i--) {
+      const s = this.arrestSoldiers[i];
+      s.age += dt;
+      if (s.age >= s.maxLife) {
+        this.arrestSoldiers.splice(i, 1);
+        continue;
+      }
+      if (s.age <= s.rushDur) {
+        const p = Math.min(1, s.age / s.rushDur);
+        const ease = 1 - Math.pow(1 - p, 3);
+        s.x = s.startX + (s.goalX - s.startX) * ease;
+        s.y = s.startY + (s.goalY - s.startY) * ease;
+        if (Math.random() < dt * 24) {
+          this.spawnFootDust(s.x, s.y + 4, "#CBD5E1");
+        }
+      } else {
+        s.x = s.goalX;
+        s.y = s.goalY;
+      }
+    }
+
     // 5. 검기 / 충격파 / 번개 / 파티클 / 플로팅 텍스트 수명 차감
     for (let i = this.slashArcs.length - 1; i >= 0; i--) {
       this.slashArcs[i].life -= dt;
@@ -973,6 +1081,97 @@ export class CombatSystem {
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
+    }
+
+    // 4.5. 어사출두 야행청 병졸(횃불/창/포승줄) 우르르 집결 & 결박 줄 렌더링
+    if (!this.suppressVfx && this.arrestSoldiers.length > 0) {
+      for (const s of this.arrestSoldiers) {
+        const fadeOut = s.age > s.maxLife - 0.35 ? Math.max(0, (s.maxLife - s.age) / 0.35) : 1;
+        const rushBob = s.age <= s.rushDur ? Math.abs(Math.sin(s.age * 36)) * 5 : 0;
+
+        ctx.save();
+        ctx.globalAlpha = fadeOut * 0.92;
+
+        // 병졸 -> 포박 대상 붉은 포승줄 연결선
+        if (s.target && !s.target.dead && s.age >= s.rushDur * 0.6) {
+          ctx.strokeStyle = "#FF4D6D";
+          ctx.lineWidth = 2.4;
+          ctx.shadowColor = "#FF3B30";
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y - 18 - rushBob);
+          ctx.quadraticCurveTo(
+            (s.x + s.target.x) * 0.5,
+            (s.y + s.target.y) * 0.5 - 6,
+            s.target.x,
+            s.target.y - 18
+          );
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        }
+
+        // 발밑 그림자
+        ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y + 3, 12, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 야행청 병졸 실루엣 (감청 포졸복 + 전립 모자 + 횃불/창)
+        ctx.translate(s.x, s.y - rushBob);
+        if (!s.facingRight) ctx.scale(-1, 1);
+
+        // 몸통
+        ctx.fillStyle = "#1B263B";
+        ctx.strokeStyle = "#D94E34";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(-8, -26, 16, 22, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // 머리 & 전립(포졸 모자)
+        ctx.fillStyle = "#E2C2A2";
+        ctx.beginPath();
+        ctx.arc(0, -31, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#0F172A";
+        ctx.fillRect(-10, -35, 20, 3);
+        ctx.beginPath();
+        ctx.arc(0, -36, 5, Math.PI, 0);
+        ctx.fill();
+
+        if (s.prop === "torch") {
+          // 횃불
+          ctx.strokeStyle = "#92400E";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(7, -18);
+          ctx.lineTo(13, -34);
+          ctx.stroke();
+          ctx.shadowColor = "#FF9F1C";
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = "#FFD166";
+          ctx.beginPath();
+          ctx.arc(13, -37, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // 장창
+          ctx.strokeStyle = "#CBD5E1";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(5, -6);
+          ctx.lineTo(15, -40);
+          ctx.stroke();
+          ctx.fillStyle = "#E2E8F0";
+          ctx.beginPath();
+          ctx.moveTo(15, -45);
+          ctx.lineTo(18, -37);
+          ctx.lineTo(12, -38);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
     }
 
     // 5. 타격 파티클

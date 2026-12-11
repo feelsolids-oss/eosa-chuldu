@@ -56,10 +56,12 @@ export class Monster {
     this.attackCooldown = 0.5 + Math.random() * 0.4;
     this.animSeed = Math.random() * 10;
 
-    // 보스 특수 문구 및 취약 상태(외다리 씨름꾼 균형 상실 +30% 피해)
+    // 보스 특수 문구 및 취약 상태(외다리 씨름꾼 균형 상실 +30% 피해) & 어사출두 포승줄 포박 상태
     this.calloutText = "";
     this.calloutTimer = 0;
     this.vulnerableTimer = 0;
+    this.arrestTimer = 0;
+    this.isArrested = false;
 
     // 5대 설화 보스 패턴 타이머 및 트리거
     this.pattern = def.pattern || null;
@@ -102,6 +104,15 @@ export class Monster {
     this.dashTimer = 0;
   }
 
+  /**
+   * 어사출두! 붉은 포승줄 포박 적용 (일반몹: 2.2초 이동·공격 정지 / 보스: 2.4초 결박 + 받는 피해 +25%)
+   */
+  applyArrest(seconds) {
+    const dur = seconds || (this.isBoss ? 2.4 : 2.2);
+    this.arrestTimer = Math.max(this.arrestTimer, dur);
+    this.isArrested = true;
+  }
+
   applyKnockback(dirX, dirY, force) {
     if (this.knockbackImmune || force <= 0) return;
     this.vx += dirX * force * 16;
@@ -121,11 +132,12 @@ export class Monster {
   }
 
   /**
-   * 피격 처리: 0.08초 화이트 플래시 및 외다리 씨름꾼 균형 상실 시 받는 피해 +30% 적용
+   * 피격 처리: 0.08초 화이트 플래시, 외다리 씨름꾼 균형 상실(+30%), 어사출두 포승줄 포박(+25%) 적용
    */
   takeDamage(amount) {
     const vulnMult = this.vulnerableTimer > 0 ? 1.30 : 1.0;
-    const dmg = Math.max(1, Math.round(amount * vulnMult));
+    const arrestMult = this.arrestTimer > 0 ? 1.25 : 1.0;
+    const dmg = Math.max(1, Math.round(amount * vulnMult * arrestMult));
     this.hp = Math.max(0, this.hp - dmg);
     this.hitFlashTimer = 0.08;
     if (this.hitReactTimer <= 0) {
@@ -157,6 +169,18 @@ export class Monster {
     } else {
       this.vx = 0;
       this.vy = 0;
+    }
+
+    // 포승줄 포박 상태 처리 (일반몹: 이동·공격 정지 / 보스: 행동 유지하되 결박 +25% 피해 증폭)
+    if (this.arrestTimer > 0) {
+      this.arrestTimer = Math.max(0, this.arrestTimer - dt);
+      this.isArrested = this.arrestTimer > 0;
+      if (!this.isBoss) {
+        this.clampToWorld();
+        return;
+      }
+    } else {
+      this.isArrested = false;
     }
 
     // 기절 중이면 행동 정지
@@ -689,6 +713,68 @@ export class Monster {
         ctx.restore();
       }
     }
+
+    // 3. 어사출두! 붉은 포승줄(포박 밧줄) & '縛' 결박 인장 연출
+    if (this.arrestTimer > 0) {
+      this.renderArrestBindings(ctx, drawH, bob);
+    }
+  }
+
+  renderArrestBindings(ctx, drawH, bob) {
+    const pulse = 0.8 + Math.sin(this.animSeed * 14) * 0.2;
+    const rw = this.isBoss ? this.radius * 1.15 : this.radius * 1.05;
+    const bodyMidY = this.y - bob - drawH * 0.36;
+
+    ctx.save();
+    // 발밑 붉은 포박 결계 링
+    ctx.strokeStyle = `rgba(255, 77, 109, ${(0.78 * pulse).toFixed(2)})`;
+    ctx.lineWidth = this.isBoss ? 3.2 : 2.2;
+    ctx.beginPath();
+    ctx.ellipse(this.x, this.y + 3, rw * 1.18, rw * 0.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 몸통을 빙 두르는 붉은 포승줄 교차 매듭
+    ctx.shadowColor = "#FF3B30";
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = "#D94E34";
+    ctx.lineWidth = this.isBoss ? 5.2 : 3.4;
+    ctx.lineCap = "round";
+
+    for (const dy of [-9, 1, 10]) {
+      ctx.beginPath();
+      ctx.moveTo(this.x - rw * 0.85, bodyMidY + dy - 4);
+      ctx.quadraticCurveTo(this.x, bodyMidY + dy + 7, this.x + rw * 0.85, bodyMidY + dy - 4);
+      ctx.stroke();
+    }
+    // 황금 매듭 하이라이트
+    ctx.strokeStyle = "#FFD166";
+    ctx.lineWidth = this.isBoss ? 2.0 : 1.4;
+    ctx.beginPath();
+    ctx.moveTo(this.x - rw * 0.55, bodyMidY - 8);
+    ctx.lineTo(this.x + rw * 0.55, bodyMidY + 9);
+    ctx.moveTo(this.x + rw * 0.55, bodyMidY - 8);
+    ctx.lineTo(this.x - rw * 0.55, bodyMidY + 9);
+    ctx.stroke();
+
+    // 머리 위 주홍·금색 '縛' 결박 인장 배지
+    const sealY = this.y - bob - drawH - 6;
+    ctx.shadowColor = "#FFD166";
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = "rgba(154, 24, 24, 0.92)";
+    ctx.strokeStyle = "#FFD166";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(this.x, sealY, this.isBoss ? 14 : 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#FFD166";
+    ctx.font = `900 ${this.isBoss ? 15 : 12}px "Gungsuh", "궁서", serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("縛", this.x, sealY + 1);
+    ctx.restore();
   }
 
   /**

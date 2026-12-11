@@ -154,15 +154,20 @@ export class Hero {
     this.mapaeGauge = Math.min(HERO_CONFIG.mapaeSystem.maxGauge, this.mapaeGauge + amount);
   }
 
-  tryTriggerFever(combatSystem, onFeverBanner) {
+  tryTriggerFever(combatSystem, onFeverBanner, monsters = []) {
     if (this.isFever || this.mapaeGauge < HERO_CONFIG.mapaeSystem.maxGauge) return false;
     this.mapaeGauge = 0;
     this.feverTimer = HERO_CONFIG.mapaeSystem.feverDurationSec;
     this.state = "FEVER_CHULDU";
 
-    // 동행 수호령(힙망 / 효비) 어사출두 합동기 트리거
+    // 1. 야행청 병졸 우르르 진입 & 붉은 포승줄 포박 (최대 8기, 보스 우선)
+    const arrestedTargets = combatSystem
+      ? combatSystem.triggerChulduArrestSquad(this, monsters)
+      : [];
+
+    // 2. 동행 수호령(힙망 / 효비) 어사출두 포박 연계 합동기 트리거
     if (this.guardianSystem) {
-      this.guardianSystem.onFeverTriggered();
+      this.guardianSystem.onFeverTriggered(arrestedTargets);
     }
 
     if (combatSystem) {
@@ -224,7 +229,7 @@ export class Hero {
 
     // 마패 궁극기 자동 발동
     if (ultAuto && !this.isFever && this.mapaeGauge >= HERO_CONFIG.mapaeSystem.maxGauge && monsters.length > 0) {
-      this.tryTriggerFever(combatSystem, onFeverBanner);
+      this.tryTriggerFever(combatSystem, onFeverBanner, monsters);
     }
 
     // 보스 패턴 기절(관인 낙하 / 돌탑 낙하) 중에는 이동·평타만 잠시 멈추고 물약·수호령·투사체는 계속 동작
