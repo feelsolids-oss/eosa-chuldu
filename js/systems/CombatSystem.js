@@ -30,6 +30,9 @@ export class CombatSystem {
     this.lightningBolts = [];
     this.particles = [];
     this.arrestSoldiers = [];
+    this.arrestArrows = [];
+    this.arrestActionFx = [];
+    this.eliteSoldierSprites = this.buildEliteSoldierSpriteCache();
 
     // 적 원거리 투사체 및 5대 보스 설화 기믹 장판/낙하물
     this.enemyProjectiles = [];
@@ -42,11 +45,198 @@ export class CombatSystem {
     this.poisonZones.length = 0;
     this.groundHazards.length = 0;
     this.arrestSoldiers.length = 0;
+    this.arrestArrows.length = 0;
+    this.arrestActionFx.length = 0;
   }
 
   /**
-   * 어사출두! 발동 시 마패 품계(1~5단계)별 야행청 병졸 대규모 2파도 사방 포위 출두 & 포승줄 포박
+   * 3종 정예 조선 관군(궁수 · 창수 · 검수) 64x64 오프스크린 미니 스프라이트 캐시 생성
+   * - 110명 동시 출두 시에도 단일 drawImage로 60FPS 유지 (남색·홍색 두정갑, 황금 징, 깃털 전립, 고유 무구)
+   */
+  buildEliteSoldierSpriteCache() {
+    if (typeof document === "undefined") return null;
+    const roles = ["archer", "spearman", "swordsman"];
+    const cache = {};
+
+    for (const role of roles) {
+      const c = document.createElement("canvas");
+      c.width = 64;
+      c.height = 64;
+      const g = c.getContext("2d");
+      if (!g) continue;
+
+      // 기준 발밑 중심 (32, 56), 오른쪽(+X)을 바라보는 정면-측면 2.5D 포즈
+      // 1. 발밑 그림자
+      g.fillStyle = "rgba(0, 0, 0, 0.36)";
+      g.beginPath();
+      g.ellipse(32, 56, 13, 5, 0, 0, Math.PI * 2);
+      g.fill();
+
+      // 2. 다리·행전·미투리
+      g.fillStyle = "#0F172A";
+      g.fillRect(26, 44, 5, 11);
+      g.fillRect(33, 44, 5, 11);
+      g.fillStyle = "#CBD5E1";
+      g.fillRect(26, 51, 5, 2.5);
+      g.fillRect(33, 51, 5, 2.5);
+
+      // 3. 궁수 등 뒤 화살통 (본체 뒤 레이어)
+      if (role === "archer") {
+        g.save();
+        g.translate(23, 30);
+        g.rotate(-0.35);
+        g.fillStyle = "#7C2D12";
+        g.fillRect(-3, -6, 6, 16);
+        g.strokeStyle = "#FFD166";
+        g.lineWidth = 1;
+        g.strokeRect(-3, -6, 6, 16);
+        // 화살 깃 3개
+        g.fillStyle = "#38E4AE";
+        g.fillRect(-2.5, -10, 1.5, 4);
+        g.fillRect(0, -11, 1.5, 5);
+        g.fillRect(2, -9.5, 1.5, 3.5);
+        g.restore();
+      }
+
+      // 4. 조선 관군 두정갑(남색 바탕 + 홍색 전복 + 황금 징 장식)
+      g.fillStyle = "#1B263B";
+      g.beginPath();
+      g.roundRect(23, 27, 18, 20, 4);
+      g.fill();
+      g.strokeStyle = "rgba(226, 232, 240, 0.55)";
+      g.lineWidth = 1.1;
+      g.stroke();
+
+      // 홍색 두정갑 가슴/치마 패널
+      g.fillStyle = "#9B2226";
+      g.fillRect(25, 29, 14, 15);
+      // 황금 두정갑 징(Studs) & 허리띠
+      g.fillStyle = "#FFD166";
+      for (const sx of [27, 32, 37]) {
+        g.fillRect(sx - 0.8, 31, 1.6, 1.6);
+        g.fillRect(sx - 0.8, 35, 1.6, 1.6);
+      }
+      g.fillStyle = "#D94E34";
+      g.fillRect(23, 39, 18, 3);
+      g.fillStyle = "#FFD166";
+      g.fillRect(30, 39, 4, 3);
+
+      // 어깨 철갑 견갑 (창수 강조, 전 병종 공통 금속 림)
+      g.fillStyle = role === "spearman" ? "#94A3B8" : "#334155";
+      g.strokeStyle = "#FFD166";
+      g.lineWidth = 1;
+      g.beginPath();
+      g.roundRect(20, 27, 6, 7, 2);
+      g.roundRect(38, 27, 6, 7, 2);
+      g.fill();
+      g.stroke();
+
+      // 5. 얼굴 & 깃털 전립(조선 군관 모자)
+      g.fillStyle = "#E9C8A6";
+      g.beginPath();
+      g.arc(32, 22, 5.8, 0, Math.PI * 2);
+      g.fill();
+
+      // 전립 챙 & 모체
+      g.fillStyle = "#0B101B";
+      g.fillRect(20, 16.5, 24, 3);
+      g.beginPath();
+      g.arc(32, 16.5, 6.5, Math.PI, 0);
+      g.fill();
+      // 황금 전립 테두리 & 붉은 상모 깃털
+      g.fillStyle = "#FFD166";
+      g.fillRect(20, 16, 24, 1.2);
+      g.fillStyle = "#EF476F";
+      g.beginPath();
+      g.moveTo(32, 9);
+      g.quadraticCurveTo(25, 6, 21, 12);
+      g.quadraticCurveTo(27, 11, 32, 12);
+      g.closePath();
+      g.fill();
+
+      // 6. 클래스별 고유 무구 (궁수: 각궁 / 창수: 붉은 술 장창 / 검수: 파란 술 환도)
+      if (role === "archer") {
+        // 조선 각궁(활) & 청록 바람 화살
+        g.strokeStyle = "#B08968";
+        g.lineWidth = 2.4;
+        g.beginPath();
+        g.arc(40, 33, 12, -Math.PI * 0.44, Math.PI * 0.44);
+        g.stroke();
+        // 시위
+        g.strokeStyle = "#E2E8F0";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(41, 21.5);
+        g.lineTo(35, 33);
+        g.lineTo(41, 44.5);
+        g.stroke();
+        // 장전된 청록 화살
+        g.strokeStyle = "#38E4AE";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(35, 33);
+        g.lineTo(54, 33);
+        g.stroke();
+        g.fillStyle = "#E2FCEF";
+        g.beginPath();
+        g.moveTo(57, 33);
+        g.lineTo(52, 30.5);
+        g.lineTo(52, 35.5);
+        g.closePath();
+        g.fill();
+      } else if (role === "spearman") {
+        // 붉은 술이 달린 장창 (비스듬히 전방 겨눔)
+        g.strokeStyle = "#B08968";
+        g.lineWidth = 2.4;
+        g.beginPath();
+        g.moveTo(14, 42);
+        g.lineTo(50, 22);
+        g.stroke();
+        // 붉은 창술 장식
+        g.fillStyle = "#EF476F";
+        g.beginPath();
+        g.moveTo(48, 23);
+        g.lineTo(43, 29);
+        g.lineTo(49, 28);
+        g.closePath();
+        g.fill();
+        // 은백색 장창 날
+        g.fillStyle = "#F8FAFC";
+        g.beginPath();
+        g.moveTo(61, 16);
+        g.lineTo(48, 20);
+        g.lineTo(51, 25);
+        g.closePath();
+        g.fill();
+      } else {
+        // 검수: 환도(굽은 조선 검) + 파란 술 장식
+        g.strokeStyle = "#F8FAFC";
+        g.lineWidth = 2.6;
+        g.beginPath();
+        g.moveTo(40, 35);
+        g.quadraticCurveTo(49, 29, 55, 19);
+        g.stroke();
+        // 황금 코등이(칼자루)
+        g.fillStyle = "#FFD166";
+        g.fillRect(37, 34, 6, 2.5);
+        // 파란 술 장식
+        g.strokeStyle = "#38BDF8";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(38, 37);
+        g.quadraticCurveTo(35, 42, 39, 46);
+        g.stroke();
+      }
+
+      cache[role] = c;
+    }
+    return cache;
+  }
+
+  /**
+   * 어사출두! 발동 시 마패 품계(1~5단계)별 정예 병졸 3종(궁수·창수·검수 1:1:1) 대규모 2파도 사방 포위 출두
    * - 1단계(목마패): 30명 / 2단계: 50명 / 3단계: 70명 / 4단계: 90명 / 5단계(옥마패): 110명
+   * - 외곽 링: 궁수 부대(바람 화살 일제 사격) / 중간 링: 창수(찌르기·반월 휩쓸기) / 내부 링: 검수(검기 베기·역베기)
    * - 최대 10기(보스 우선) 포박 결박, 절전 모드(suppressVfx) 시 판정만 100% 유지
    */
   triggerChulduArrestSquad(hero, monsters = []) {
@@ -71,84 +261,83 @@ export class CombatSystem {
     const soldierCount = 30 + (tier - 1) * 20; // 30 / 50 / 70 / 90 / 110명
     const wave1Count = Math.ceil(soldierCount * 0.55); // 전반 55%, 후반 45%(+0.14s)
 
-    // 기존 잔여 병졸 배열 정리 후 경량 객체 일괄 생성
     this.arrestSoldiers.length = 0;
+    this.arrestArrows.length = 0;
+    this.arrestActionFx.length = 0;
+
+    const roles = ["archer", "spearman", "swordsman"];
 
     for (let i = 0; i < soldierCount; i++) {
+      const role = roles[i % 3]; // 1:1:1 균등 분배
       const isWave2 = i >= wave1Count;
       const delay = isWave2 ? 0.14 + Math.random() * 0.05 : Math.random() * 0.04;
 
-      // 상·하·좌·우 4방위 외곽 스폰 좌표 계산
+      // 상·하·좌·우 4방위 외곽 스폰 좌표
       const side = i % 4;
       let startX = hero.x;
       let startY = hero.y;
       if (side === 0) {
-        // 상단 외곽
-        startX = hero.x + (Math.random() * 2 - 1) * 440;
-        startY = hero.y - (260 + Math.random() * 110);
+        startX = hero.x + (Math.random() * 2 - 1) * 460;
+        startY = hero.y - (270 + Math.random() * 110);
       } else if (side === 1) {
-        // 하단 외곽
-        startX = hero.x + (Math.random() * 2 - 1) * 440;
-        startY = hero.y + (260 + Math.random() * 110);
+        startX = hero.x + (Math.random() * 2 - 1) * 460;
+        startY = hero.y + (270 + Math.random() * 110);
       } else if (side === 2) {
-        // 좌측 외곽
-        startX = hero.x - (360 + Math.random() * 130);
-        startY = hero.y + (Math.random() * 2 - 1) * 300;
+        startX = hero.x - (380 + Math.random() * 130);
+        startY = hero.y + (Math.random() * 2 - 1) * 310;
       } else {
-        // 우측 외곽
-        startX = hero.x + (360 + Math.random() * 130);
-        startY = hero.y + (Math.random() * 2 - 1) * 300;
+        startX = hero.x + (380 + Math.random() * 130);
+        startY = hero.y + (Math.random() * 2 - 1) * 310;
       }
 
-      // 포박 대상이 있으면 대상 주변 포위망으로, 아니면 주인공 전장 주변 이중 포위진으로 집결
-      const target = targets.length > 0 && i < targets.length * (2 + tier)
-        ? targets[i % targets.length]
-        : null;
+      const target = targets.length > 0 ? targets[i % targets.length] : null;
+      const centerX = target ? target.x : hero.x;
+      const centerY = target ? target.y : hero.y;
+      const encAng = (Math.PI * 2 * i) / soldierCount + (Math.random() - 0.5) * 0.32;
 
-      let goalX;
-      let goalY;
-      if (target) {
-        const ringAng = ((i / Math.max(1, soldierCount)) * Math.PI * 2) * 3 + (Math.random() - 0.5) * 0.45;
-        const ringDist = target.radius + (isWave2 ? 48 + Math.random() * 34 : 26 + Math.random() * 24);
-        goalX = target.x + Math.cos(ringAng) * ringDist;
-        goalY = target.y + Math.sin(ringAng) * (ringDist * 0.78);
+      // 병종별 3중 포위 진형 반경 (외곽: 궁수 / 중간: 창수 / 내부: 검수)
+      let ringDist;
+      if (role === "archer") {
+        ringDist = (target ? target.radius : 20) + 155 + Math.random() * 65;
+      } else if (role === "spearman") {
+        ringDist = (target ? target.radius : 18) + 64 + Math.random() * 40;
       } else {
-        const encAng = (Math.PI * 2 * i) / soldierCount + (Math.random() - 0.5) * 0.25;
-        const encR = isWave2 ? 150 + Math.random() * 75 : 88 + Math.random() * 55;
-        goalX = hero.x + Math.cos(encAng) * encR;
-        goalY = hero.y + Math.sin(encAng) * (encR * 0.74);
+        ringDist = (target ? target.radius : 16) + 28 + Math.random() * 28;
       }
 
-      // 마패 단계가 높을수록 포박 줄 연결 밀도 상승 (최대 3~6줄/타깃, 전체 과밀 방지)
-      const hasRope = Boolean(target) && (i < targets.length * (1 + Math.min(4, tier)));
-      const aimX = target ? target.x : hero.x;
-      const aimY = target ? target.y : hero.y;
+      const goalX = centerX + Math.cos(encAng) * ringDist;
+      const goalY = centerY + Math.sin(encAng) * (ringDist * 0.76);
+
+      // 포박 붉은 밧줄 연결 (중간/내부 링 병졸 중 일정 비율)
+      const hasRope = Boolean(target) && role !== "archer" && (i < targets.length * (1 + Math.min(4, tier)));
 
       this.arrestSoldiers.push({
+        role,
         x: startX,
         y: startY,
         startX,
         startY,
         goalX,
         goalY,
-        aimX,
-        aimY,
+        aimX: centerX,
+        aimY: centerY,
         target,
         hasRope,
-        facingRight: aimX >= goalX,
-        prop: (i % 20) < 13 ? 1 : 0, // 65% 창병(1), 35% 횃불병(0)
-        isCyanSpear: tier >= 3 && (i % 3 === 0),
+        facingRight: centerX >= goalX,
         delay,
-        rushDur: 0.24 + Math.random() * 0.08,
+        rushDur: role === "swordsman" ? 0.22 + Math.random() * 0.06 : 0.26 + Math.random() * 0.08,
+        actionTimer: 0.14 + Math.random() * 0.28,
+        actionCount: 0,
+        swingPulse: 0,
         age: 0,
-        maxLife: 1.55 + delay + Math.random() * 0.15
+        maxLife: 1.75 + delay + Math.random() * 0.15
       });
     }
 
     this.spawnFloatingText(
       hero.x,
       hero.y - 88,
-      `🪢 어사출두! 야행청 병졸 ${soldierCount}명 포위 포박!`,
+      `🪢 어사출두! 정예 관군 ${soldierCount}명 (궁·창·검) 포위 포박!`,
       "#FFD166",
       18,
       true
@@ -731,8 +920,8 @@ export class CombatSystem {
       }
     }
 
-    // 4.5. 어사출두 야행청 병졸 대규모 2파도 포위 집결 업데이트 (30~110명 경량 처리)
-    const dustProb = this.arrestSoldiers.length > 60 ? dt * 3.5 : dt * 8;
+    // 4.5. 어사출두 정예 관군 3종(궁수·창수·검수) 2파도 포위 집결 + 사격/찌르기/베기 행동 업데이트
+    const dustProb = this.arrestSoldiers.length > 60 ? dt * 3.0 : dt * 7;
     for (let i = this.arrestSoldiers.length - 1; i >= 0; i--) {
       const s = this.arrestSoldiers[i];
       s.age += dt;
@@ -742,6 +931,10 @@ export class CombatSystem {
       }
       const activeAge = s.age - (s.delay || 0);
       if (activeAge <= 0) continue;
+
+      if (s.swingPulse > 0) {
+        s.swingPulse = Math.max(0, s.swingPulse - dt * 5.2);
+      }
 
       if (activeAge <= s.rushDur) {
         const p = Math.min(1, activeAge / s.rushDur);
@@ -754,7 +947,71 @@ export class CombatSystem {
       } else {
         s.x = s.goalX;
         s.y = s.goalY;
+
+        // 포위 완료 후 병종별 고유 공격 모션 (최대 2회 발동)
+        if (!this.suppressVfx && s.actionCount < 2) {
+          s.actionTimer -= dt;
+          if (s.actionTimer <= 0) {
+            s.actionCount += 1;
+            s.actionTimer = 0.42 + Math.random() * 0.22;
+            s.swingPulse = 1.0;
+
+            const tx = s.target && !s.target.dead ? s.target.x : s.aimX;
+            const ty = s.target && !s.target.dead ? (s.target.y - 16) : s.aimY;
+            const ang = Math.atan2(ty - (s.y - 18), tx - s.x);
+
+            if (s.role === "archer" && this.arrestArrows.length < 75) {
+              // 궁수: 청록색 바람 화살 투사체 발사
+              const spd = 620;
+              this.arrestArrows.push({
+                x: s.x + Math.cos(ang) * 14,
+                y: s.y - 18 + Math.sin(ang) * 10,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                angle: ang,
+                life: 0.36,
+                maxLife: 0.36
+              });
+            } else if (s.role === "spearman" && this.arrestActionFx.length < 65) {
+              // 창수: 찌르기 & 반월 궤적 휩쓸기
+              this.arrestActionFx.push({
+                kind: "thrust",
+                x: s.x + Math.cos(ang) * 16,
+                y: s.y - 16 + Math.sin(ang) * 12,
+                angle: ang,
+                flip: s.actionCount % 2 === 0 ? -1 : 1,
+                life: 0.22,
+                maxLife: 0.22
+              });
+            } else if (s.role === "swordsman" && this.arrestActionFx.length < 65) {
+              // 검수: 전방 검기 베기 & 역베기
+              this.arrestActionFx.push({
+                kind: "slash",
+                x: s.x + Math.cos(ang) * 14,
+                y: s.y - 16 + Math.sin(ang) * 10,
+                angle: ang,
+                flip: s.actionCount % 2 === 0 ? -1 : 1,
+                life: 0.22,
+                maxLife: 0.22
+              });
+            }
+          }
+        }
       }
+    }
+
+    // 궁수 바람 화살 & 창수/검수 베기 이펙트 업데이트
+    for (let i = this.arrestArrows.length - 1; i >= 0; i--) {
+      const ar = this.arrestArrows[i];
+      ar.life -= dt;
+      ar.x += ar.vx * dt;
+      ar.y += ar.vy * dt;
+      if (ar.life <= 0) this.arrestArrows.splice(i, 1);
+    }
+    for (let i = this.arrestActionFx.length - 1; i >= 0; i--) {
+      const fx = this.arrestActionFx[i];
+      fx.life -= dt;
+      if (fx.life <= 0) this.arrestActionFx.splice(i, 1);
     }
 
     // 5. 검기 / 충격파 / 번개 / 파티클 / 플로팅 텍스트 수명 차감
@@ -1136,11 +1393,11 @@ export class CombatSystem {
       ctx.restore();
     }
 
-    // 4.5. 어사출두 야행청 병졸 대규모 포위 (30~110명 60FPS 초경량 선명화: 창병 65% · 횃불병 35% · 갓 림 하이라이트)
-    if (!this.suppressVfx && this.arrestSoldiers.length > 0) {
+    // 4.5. 어사출두 정예 관군 3종(궁수·창수·검수) 스프라이트 캐시 기반 대규모 60FPS 포위 렌더링
+    if (!this.suppressVfx && (this.arrestSoldiers.length > 0 || this.arrestArrows.length > 0 || this.arrestActionFx.length > 0)) {
       ctx.save();
 
-      // 1패스: 붉은 포승줄 연결선 일괄 드로잉
+      // 1패스: 붉은 포승줄 격자 결박선 일괄 드로잉
       ctx.strokeStyle = "rgba(255, 77, 109, 0.84)";
       ctx.lineWidth = 2.1;
       ctx.beginPath();
@@ -1148,12 +1405,13 @@ export class CombatSystem {
         const s = this.arrestSoldiers[i];
         const activeAge = s.age - (s.delay || 0);
         if (activeAge < s.rushDur * 0.5 || !s.hasRope || !s.target || s.target.dead) continue;
-        ctx.moveTo(s.x, s.y - 14);
+        ctx.moveTo(s.x, s.y - 16);
         ctx.lineTo(s.target.x, s.target.y - 16);
       }
       ctx.stroke();
 
-      // 2패스: 병졸 개체 초경량 선명 도형 렌더링 (shadowBlur / createRadialGradient 완전 미사용)
+      // 2패스: 정예 병졸 3종 오프스크린 미니 스프라이트 드로잉 (무 shadowBlur 60FPS 최적화)
+      const cache = this.eliteSoldierSprites;
       for (let i = 0; i < this.arrestSoldiers.length; i++) {
         const s = this.arrestSoldiers[i];
         const activeAge = s.age - (s.delay || 0);
@@ -1161,107 +1419,95 @@ export class CombatSystem {
 
         const fadeOut = s.age > s.maxLife - 0.35 ? Math.max(0, (s.maxLife - s.age) / 0.35) : 1;
         const isRushing = activeAge <= s.rushDur;
-        const rushBob = isRushing ? Math.abs(Math.sin(activeAge * 36)) * 4.5 : 0;
-        const bx = s.x;
-        const by = s.y - rushBob;
-
-        // 포박 대상(또는 전장 중심)을 향하는 안쪽 포위 각도 계산
+        const rushBob = isRushing ? Math.abs(Math.sin(activeAge * 36)) * 5 : 0;
         const tx = s.target && !s.target.dead ? s.target.x : s.aimX;
-        const ty = s.target && !s.target.dead ? (s.target.y - 14) : s.aimY;
-        const aimAngle = Math.atan2(ty - (by - 14), tx - bx);
-        const dir = Math.cos(aimAngle) >= 0 ? 1 : -1;
+        const ty = s.target && !s.target.dead ? s.target.y : s.aimY;
+        const dir = tx >= s.x ? 1 : -1;
+        const lungePx = s.swingPulse > 0 ? Math.sin(s.swingPulse * Math.PI) * (s.role === "archer" ? -4 : 9) : 0;
 
-        ctx.globalAlpha = fadeOut * 0.94;
-
-        // 발밑 그림자
-        ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
-        ctx.fillRect(bx - 8, s.y + 1, 16, 4);
-
-        // 감청 포졸복 몸통 + 회백/황금 림 하이라이트 (겹쳐도 실루엣 분리)
-        ctx.fillStyle = "#1B263B";
-        ctx.fillRect(bx - 6, by - 20, 12, 18);
-        ctx.strokeStyle = "rgba(226, 232, 240, 0.48)";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(bx - 6, by - 20, 12, 18);
-        // 주홍 어사청 허리띠
-        ctx.fillStyle = "#D94E34";
-        ctx.fillRect(bx - 6, by - 11, 12, 2.6);
-
-        // 얼굴 & 전립(갓/투구) + 황금 테두리 림
-        ctx.fillStyle = "#E2C2A2";
-        ctx.fillRect(bx - 3.5, by - 26, 7, 6);
-        ctx.fillStyle = "#0F172A";
-        ctx.fillRect(bx - 9, by - 28.5, 18, 2.8);
-        ctx.fillRect(bx - 4.5, by - 33, 9, 5);
-        ctx.fillStyle = "rgba(255, 209, 102, 0.72)";
-        ctx.fillRect(bx - 9, by - 29, 18, 1);
-
-        if (s.prop === 1) {
-          // 창병(65%): 안쪽 적을 향해 겨누는 길고 곧은 창대 + 은백색/청염 삼각 창날
-          const handX = bx + dir * 3;
-          const handY = by - 14;
-          const cosA = Math.cos(aimAngle);
-          const sinA = Math.sin(aimAngle);
-          const backX = handX - cosA * 10;
-          const backY = handY - sinA * 10;
-          const tipBaseX = handX + cosA * 26;
-          const tipBaseY = handY + sinA * 26;
-          const tipX = handX + cosA * 36;
-          const tipY = handY + sinA * 36;
-          const perpX = -sinA * 3.6;
-          const perpY = cosA * 3.6;
-
-          ctx.strokeStyle = "#B08968";
-          ctx.lineWidth = 2.0;
-          ctx.beginPath();
-          ctx.moveTo(backX, backY);
-          ctx.lineTo(tipBaseX, tipBaseY);
-          ctx.stroke();
-
-          // 선명한 삼각 창날 (은백색 #F8FAFC / 청염 #38E4AE)
-          ctx.fillStyle = s.isCyanSpear ? "#38E4AE" : "#F8FAFC";
-          ctx.beginPath();
-          ctx.moveTo(tipX, tipY);
-          ctx.lineTo(tipBaseX + perpX, tipBaseY + perpY);
-          ctx.lineTo(tipBaseX - perpX, tipBaseY - perpY);
-          ctx.closePath();
-          ctx.fill();
-        } else {
-          // 횃불병(35%): 치켜든 횃불 막대 + 선명한 주홍 불꽃(#FF6B35) & 황금 불심(#FFD166)
-          const tiltX = dir * 6;
-          const topX = bx + dir * 10;
-          const topY = by - 34;
-
-          ctx.strokeStyle = "#92400E";
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.moveTo(bx + tiltX * 0.6, by - 13);
-          ctx.lineTo(topX, topY);
-          ctx.stroke();
-
-          // 외곽 은은한 불빛 링 (그라디언트 없는 초경량 원)
-          const flicker = ((i + Math.floor(s.age * 16)) % 2 === 0) ? 1 : 0.85;
-          ctx.fillStyle = "rgba(255, 107, 53, 0.28)";
-          ctx.beginPath();
-          ctx.arc(topX, topY - 4, 9.5 * flicker, 0, Math.PI * 2);
-          ctx.fill();
-
-          // 주홍빛 불꽃 방울 (#FF6B35)
-          ctx.fillStyle = "#FF6B35";
-          ctx.beginPath();
-          ctx.moveTo(topX, topY - 12 * flicker);
-          ctx.lineTo(topX + 4.8, topY - 3);
-          ctx.arc(topX, topY - 3, 4.8, 0, Math.PI, false);
-          ctx.closePath();
-          ctx.fill();
-
-          // 밝은 황금 불심 (#FFD166)
-          ctx.fillStyle = "#FFD166";
-          ctx.beginPath();
-          ctx.arc(topX, topY - 3.5, 2.7 * flicker, 0, Math.PI * 2);
-          ctx.fill();
+        const sp = cache ? cache[s.role] : null;
+        if (sp) {
+          ctx.save();
+          ctx.globalAlpha = fadeOut * 0.96;
+          ctx.translate(s.x + dir * lungePx, s.y - rushBob);
+          if (dir < 0) ctx.scale(-1, 1);
+          if (s.swingPulse > 0 && s.role !== "archer") {
+            ctx.rotate(s.swingPulse * 0.16);
+          }
+          ctx.drawImage(sp, -28, -50, 56, 56);
+          ctx.restore();
         }
       }
+
+      // 3패스: 궁수 청록색 바람 화살 투사체 일괄 드로잉
+      if (this.arrestArrows.length > 0) {
+        ctx.lineCap = "round";
+        for (let i = 0; i < this.arrestArrows.length; i++) {
+          const ar = this.arrestArrows[i];
+          const a = Math.max(0, ar.life / ar.maxLife);
+          const cosA = Math.cos(ar.angle);
+          const sinA = Math.sin(ar.angle);
+          ctx.globalAlpha = a * 0.92;
+          ctx.strokeStyle = "#38E4AE";
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(ar.x - cosA * 22, ar.y - sinA * 22);
+          ctx.lineTo(ar.x + cosA * 8, ar.y + sinA * 8);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#E2FCEF";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(ar.x - cosA * 10, ar.y - sinA * 10);
+          ctx.lineTo(ar.x + cosA * 10, ar.y + sinA * 10);
+          ctx.stroke();
+        }
+      }
+
+      // 4패스: 창수 찌르기/반월 휩쓸기 & 검수 검기 베기/역베기 이펙트
+      if (this.arrestActionFx.length > 0) {
+        ctx.lineCap = "round";
+        for (let i = 0; i < this.arrestActionFx.length; i++) {
+          const fx = this.arrestActionFx[i];
+          const a = Math.max(0, fx.life / fx.maxLife);
+          const t = 1 - a;
+          ctx.save();
+          ctx.globalAlpha = a * 0.88;
+          ctx.translate(fx.x, fx.y);
+          ctx.rotate(fx.angle);
+
+          if (fx.kind === "thrust") {
+            // 창수: 전방 찌르기 섬광 + 반월 휩쓸기
+            ctx.strokeStyle = "#F8FAFC";
+            ctx.lineWidth = 3.2 * a;
+            ctx.beginPath();
+            ctx.moveTo(-6, 0);
+            ctx.lineTo(28 + t * 14, 0);
+            ctx.stroke();
+
+            ctx.strokeStyle = "#FF6B35";
+            ctx.lineWidth = 4 * a;
+            ctx.beginPath();
+            ctx.arc(4, 0, 22 + t * 8, -0.75 * fx.flip, 0.75 * fx.flip, fx.flip < 0);
+            ctx.stroke();
+          } else {
+            // 검수: 전방 검기 베기 & 역베기 초승달
+            ctx.strokeStyle = "#38E4AE";
+            ctx.lineWidth = 6 * a;
+            ctx.beginPath();
+            ctx.arc(0, 0, 24 + t * 8, -0.95, 0.95);
+            ctx.stroke();
+
+            ctx.strokeStyle = "#FFFFFF";
+            ctx.lineWidth = 2.2 * a;
+            ctx.beginPath();
+            ctx.arc(0, 0, 25 + t * 8, -0.7, 0.7);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
       ctx.restore();
     }
 
