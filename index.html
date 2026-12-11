@@ -72,18 +72,30 @@
         </div>
       </div>
 
-      <!-- 중앙: 진안군 15대 명소 사냥터 선택 & 권장 명중 비교 -->
+      <!-- 중앙: 진안·전주 사냥터 / 마을 거점 선택 & 권장 명중 비교 -->
       <div class="hud-stage-card">
         <div id="normal-stage-controls" class="stage-controls">
           <div class="stage-chapter-row">
-            <div id="stage-chapter-label" class="stage-chapter-label">제1부 · 진안고원 초입</div>
-            <button id="btn-open-region-guide" class="mini-btn region-guide-btn" title="진안군 15대 명소 기행·몬스터 배경 안내 보기">🗺️ 진안 기행</button>
+            <div id="stage-chapter-label" class="stage-chapter-label">제1부 · 진안읍과 마이산 자락</div>
+            <div class="stage-top-actions">
+              <button id="btn-return-village" class="mini-btn village-return-btn" title="안전한 거점 마을로 귀환하여 정비 및 출정할 맵 선택">🏮 마을 귀환</button>
+              <button id="btn-open-region-guide" class="mini-btn region-guide-btn" title="진안·전주 20대 명소 기행·몬스터 배경 안내 보기">🗺️ 진안 기행</button>
+            </div>
           </div>
           <div class="stage-select-row">
             <select id="stage-select" aria-label="사냥터 선택"></select>
             <span id="stage-acc-status" class="acc-status-tag ok">권장 명중 95 (적정)</span>
           </div>
-          <div id="stage-lore-strip" class="stage-lore-strip" title="클릭하여 진안 기행(15대 지역 안내) 열기">진안읍 오일장 고갯길에 밤안개가 내려앉아 장세 포졸귀와 도깨비가 출몰했습니다.</div>
+          <div id="stage-lore-strip" class="stage-lore-strip" title="클릭하여 진안 기행(지역 안내) 열기">밤안개가 짙게 깔리자 야행 도적떼와 원혼이 기어들어 온 고개입니다.</div>
+        </div>
+        <!-- 마을 거점 휴식·정비 중 표시 -->
+        <div id="village-stage-controls" class="village-active-bar hidden">
+          <div class="village-title-tag">🏮 안전 거점 · 진안읍 야행청 거점 마을 (휴식·정비 중)</div>
+          <div class="village-ctrl-row">
+            <button id="btn-open-deploy-map" class="mini-btn deploy-open-btn">⚔️ 출정 맵 선택</button>
+            <button id="btn-quick-deploy" class="mini-btn quick-deploy-btn">⚡ 바로 출정</button>
+            <button id="btn-open-region-guide-village" class="mini-btn region-guide-btn">🗺️ 진안 기행</button>
+          </div>
         </div>
         <!-- 일일 던전 진행 중 표시 -->
         <div id="dungeon-stage-controls" class="dungeon-active-bar hidden">
@@ -247,6 +259,20 @@
         <div id="joystick-stick" class="joystick-stick"></div>
       </div>
       <div class="joystick-hint">WASD / 드래그</div>
+    </div>
+
+    <!-- 마을 거점 전용 하단 정비·출정 빠른 안내 바 -->
+    <div id="village-hub-banner" class="village-hub-banner hidden">
+      <div class="vhb-info">
+        <span class="vhb-badge">🏮 안전 거점</span>
+        <span class="vhb-text">전투가 중단되고 체력이 회복됩니다. 정비 후 출정할 사냥터를 선택하세요.</span>
+      </div>
+      <div class="vhb-actions">
+        <button id="btn-vhb-deploy" class="gold-btn small">⚔️ 출정 맵 선택</button>
+        <button id="btn-vhb-equip" class="sub-btn" style="padding:5px 9px; font-size:11px;">🛡️ 장비·연마</button>
+        <button id="btn-vhb-inn" class="sub-btn" style="padding:5px 9px; font-size:11px;">🍶 주막 보급</button>
+        <button id="btn-vhb-guide" class="sub-btn" style="padding:5px 9px; font-size:11px;">🗺️ 진안 기행</button>
+      </div>
     </div>
 
     <!-- 하단 액션 독 (Dock) -->
@@ -640,6 +666,30 @@
         <div class="modal-body rg-modal-body">
           <div id="region-guide-current" class="region-guide-current"></div>
           <div id="region-guide-list" class="region-guide-list"></div>
+        </div>
+      </section>
+
+      <!-- [11] 마을 거점 전용 출정 맵 선택 모달 -->
+      <section id="modal-deploy-map" class="game-modal hidden" aria-label="마을 출정 사냥터 맵 선택">
+        <div class="modal-header">
+          <div>
+            <h2>⚔️ 마을 출정 · 사냥터 맵 선택</h2>
+            <p class="modal-sub">해금된 제1장 진안고원(15권역)과 제2장 전주·완주 감영(2-1~2-5) 중 출정할 사냥터를 선택하세요.</p>
+          </div>
+          <button class="modal-close" data-close-modal>×</button>
+        </div>
+        <div class="modal-toolbar">
+          <div id="deploy-map-tabs" class="filter-tabs">
+            <button class="filter-tab active" data-dmtab="all">전체 (20)</button>
+            <button class="filter-tab" data-dmtab="part1">1부 진안·마이산</button>
+            <button class="filter-tab" data-dmtab="part2">2부 용담·계곡</button>
+            <button class="filter-tab" data-dmtab="part3">3부 읍면·최심부</button>
+            <button class="filter-tab" data-dmtab="ch2">제2장 전주·완주</button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div id="deploy-preview-card" class="deploy-preview-card"></div>
+          <div id="deploy-map-list" class="deploy-map-list"></div>
         </div>
       </section>
     </div>

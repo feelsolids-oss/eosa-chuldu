@@ -10,6 +10,7 @@ import {
 } from "./config/heroConfig.js";
 import {
   WORLD_CONFIG,
+  VILLAGE_STAGE,
   STAGES,
   DAILY_DUNGEON,
   CODEX_ITEMS,
@@ -118,9 +119,10 @@ class EosaGame {
     this.stageBossKills = 0;
     this.spawnTimer = 0.2;
 
-    // 일일 던전 & 마이산 천지 봉인탑 상태
+    // 일일 던전 & 마이산 천지 봉인탑 & 마을 거점 상태
     this.inDungeon = false;
     this.inTower = false;
+    this.inVillage = Boolean(this.state.inVillage);
     this.dungeonTimer = 0;
     this.dungeonEarnedGold = 0;
 
@@ -172,9 +174,11 @@ class EosaGame {
       });
     }
 
-    // 4. 사냥터 환경 및 초기 도깨비 스폰
+    // 4. 사냥터(또는 마을 거점) 환경 및 초기 도깨비 스폰
     this.buildStageEnvironment();
-    this.populateInitialMonsters();
+    if (!this.inVillage) {
+      this.populateInitialMonsters();
+    }
 
     // 리사이즈 및 페이지 종료/새로고침 직전 즉시 저장 바인딩
     this.handleResize();
@@ -204,6 +208,7 @@ class EosaGame {
       potionThreshold: 0.65, // 기본값 65%
       stageIndex: 0,
       unlockedStageIndex: 0,
+      inVillage: false,
       autoHunt: true,
       autoBoss: false,
       ultAuto: HERO_CONFIG.mapaeSystem.autoCast,
@@ -291,6 +296,7 @@ class EosaGame {
       Math.max(0, bossInferredUnlock, parsedStageIdx, parsedQuestMax, parsedUnlocked)
     );
     merged.stageIndex = Math.max(0, Math.min(merged.unlockedStageIndex, Number(merged.stageIndex) || 0));
+    merged.inVillage = Boolean(parsed.inVillage);
     merged.dungeonExtraDate = typeof merged.dungeonExtraDate === "string" ? merged.dungeonExtraDate : "";
     const psMin = Number(merged.autoPowerSaveMin);
     merged.autoPowerSaveMin = [0, 3, 5].includes(psMin) ? psMin : 3;
@@ -327,7 +333,11 @@ class EosaGame {
     if (!restoredRaw || typeof restoredRaw !== "object") return;
     this.state = this.normalizeMergedState(restoredRaw);
     this.recalculateHeroStats(false);
-    this.changeStage(this.state.stageIndex, false);
+    if (this.state.inVillage) {
+      this.enterVillageBase(false);
+    } else {
+      this.changeStage(this.state.stageIndex, false);
+    }
     if (this.ui) {
       this.ui.populateStageDropdown();
       this.ui.syncPotionThresholdUI();
@@ -374,6 +384,9 @@ class EosaGame {
   }
 
   getCurrentStageDef() {
+    if (this.inVillage) {
+      return VILLAGE_STAGE;
+    }
     if (this.inTower && this.towerAndEventSystem?.floorDef) {
       return this.towerAndEventSystem.floorDef;
     }
@@ -444,35 +457,111 @@ class EosaGame {
   }
 
   /**
-   * 1-1 ~ 1-5 사냥터 이동 시 0.35초 수묵 운무 전환 후 지형 교체 및 2.2초 관문 족자 배너 표시
+   * 마을 거점 안전 귀환 (전투·몬스터 젠 중단, 체력 회복, 정비 및 출정 맵 선택 모드)
    */
-  requestStageTransition(newIndex) {
+  enterVillageBase(useTransition = true, openDeployStageIdx = null) {
+    if (this.openingSystem && this.openingSystem.isTransitioning) return false;
+    if (this.inDungeon) {
+      this.finishDailyDungeon(false);
+    }
+    if (this.inTower && this.towerAndEventSystem) {
+      this.towerAndEventSystem.exitTower("귀환");
+    }
+
+    const applyVillage = () => {
+      this.combat.collectAllRemainingLoot();
+      this.inDungeon = false;
+      this.inTower = false;
+      this.inVillage = true;
+      this.state.inVillage = true;
+      this.activeBoss = null;
+      if (this.battleCinema) this.battleCinema.hideBossHudImmediate();
+      this.monsters.length = 0;
+      this.combat.clearStageHazards();
+      if (this.equipmentSystem) this.equipmentSystem.clearFieldDrops();
+      this.hero.projectiles.length = 0;
+      this.hero.hp = this.hero.maxHp;
+      this.hero.stunTimer = 0;
+      this.hero.activeAccDebuff = 0;
+
+      this.hero.x = WORLD_CONFIG.width * 0.5;
+      this.hero.y = WORLD_CONFIG.height * 0.5;
+      this.camera.x = this.hero.x;
+      this.camera.y = this.hero.y;
+      if (this.guardianSystem) this.guardianSystem.snapNearHero();
+
+      this.buildStageEnvironment();
+      this.saveGame();
+      if (this.ui) {
+        this.ui.updateHUD();
+        this.ui.showToast("🏮 [진안읍 야행청 거점 마을]에 안전하게 귀환했습니다. 정비 후 출정할 맵을 선택하세요!");
+        if (typeof openDeployStageIdx === "number") {
+          this.ui.openDeployMapModal(openDeployStageIdx);
+        }
+      }
+    };
+
+    if (useTransition && this.openingSystem) {
+      this.openingSystem.playInkMistTransition(applyVillage, null);
+    } else {
+      applyVillage();
+    }
+    return true;
+  }
+
+  /**
+   * 마을 거점에서 선택한 사냥터로 출정
+   */
+  deployFromVillage(newIndex) {
+    if (!this.inVillage) {
+      if (this.ui) {
+        this.ui.showToast("🏮 마을에서 출정할 맵을 선택하세요! 먼저 [마을 귀환]을 눌러 주세요.");
+      }
+      return false;
+    }
     const clamped = Math.max(0, Math.min(STAGES.length - 1, newIndex));
     const maxUnlocked = Math.max(0, this.state.unlockedStageIndex || 0);
     if (clamped > maxUnlocked) {
-      if (this.ui && this.ui.el.stageSelect) {
-        this.ui.el.stageSelect.value = String(this.state.stageIndex);
-      }
       if (this.ui) {
         const targetStage = STAGES[clamped];
         this.ui.showToast(`🔒 [${targetStage.name}]은(는) 이전 관문 수괴를 토벌해야 해금됩니다!`);
       }
-      return;
+      return false;
     }
-    if (!this.openingSystem) {
-      this.changeStage(clamped, true);
-      return;
-    }
-    if (this.openingSystem.isTransitioning) return;
+    if (this.openingSystem && this.openingSystem.isTransitioning) return false;
 
-    this.openingSystem.playInkMistTransition(
-      () => {
-        this.changeStage(clamped, false);
-        const st = STAGES[this.state.stageIndex] || STAGES[0];
-        this.openingSystem.showStageGateBanner(st, false);
-      },
-      null
-    );
+    const doDeploy = () => {
+      this.inVillage = false;
+      this.state.inVillage = false;
+      this.changeStage(clamped, false);
+      const st = STAGES[this.state.stageIndex] || STAGES[0];
+      if (this.openingSystem) this.openingSystem.showStageGateBanner(st, false);
+      if (this.ui) this.ui.showToast(`⚔️ [${st.name}] 출정 개시!`);
+    };
+
+    if (this.openingSystem) {
+      this.openingSystem.playInkMistTransition(doDeploy, null);
+    } else {
+      doDeploy();
+    }
+    return true;
+  }
+
+  /**
+   * 사냥터 이동 요청: 사냥 중 직접 맵 변경은 차단하고 마을 귀환 후 출정으로 유도
+   */
+  requestStageTransition(newIndex) {
+    const clamped = Math.max(0, Math.min(STAGES.length - 1, newIndex));
+    if (!this.inVillage && clamped !== this.state.stageIndex) {
+      if (this.ui && this.ui.el.stageSelect) {
+        this.ui.el.stageSelect.value = String(this.state.stageIndex);
+      }
+      if (this.ui) {
+        this.ui.showToast("🏮 마을에서 출정할 맵을 선택하세요! 상단 [마을 귀환]으로 돌아가 출정할 수 있습니다.");
+      }
+      return;
+    }
+    this.deployFromVillage(clamped);
   }
 
   changeStage(newIndex, notify = true) {
@@ -490,6 +579,8 @@ class EosaGame {
     }
     this.inDungeon = false;
     this.inTower = false;
+    this.inVillage = false;
+    this.state.inVillage = false;
     this.state.stageIndex = clamped;
     this.activeBoss = null;
     if (this.battleCinema) this.battleCinema.hideBossHudImmediate();
@@ -1166,6 +1257,7 @@ class EosaGame {
       if (
         autoMin > 0 &&
         this.state.autoHunt &&
+        !this.inVillage &&
         !this.inDungeon &&
         !this.inTower &&
         performance.now() - this.lastUserActivityMs >= autoMin * 60000
@@ -1240,76 +1332,97 @@ class EosaGame {
     this.combat.updateTimers(dt);
 
     if (this.combat.hitstopTimer <= 0) {
-      // 몬스터 리스폰 (봉인탑 층주 강림 후 또는 다음 층 대기 중에는 일반몹 스폰 중단)
-      const stage = this.getCurrentStageDef();
-      const blockTowerSpawn =
-        this.inTower &&
-        this.towerAndEventSystem &&
-        (this.towerAndEventSystem.bossSpawned || this.towerAndEventSystem.pendingNextFloorTimer > 0);
-      if (!blockTowerSpawn) {
-        this.spawnTimer -= dt;
-        if (this.spawnTimer <= 0) {
-          this.spawnTimer = stage.spawnInterval;
-          const batch = this.inDungeon ? 3 : 2;
-          for (let i = 0; i < batch; i++) {
-            this.spawnRegularMonster(false);
+      if (this.inVillage) {
+        // 마을 거점 안전 휴식 모드: 몬스터 젠/전투 중단, 수동 산책 및 체력 자동 회복
+        if (this.hero.hp < this.hero.maxHp) {
+          this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + this.hero.maxHp * 0.14 * dt);
+        }
+        this.hero.update(dt, {
+          manualInput: this.ui.getManualMoveVector(),
+          autoHunt: false,
+          skillAutoMap: { crescent: false, talisman: false, thunder: false },
+          ultAuto: false,
+          monsters: [],
+          combatSystem: this.combat,
+          onUsePotion: () => false,
+          onFeverBanner: () => {}
+        });
+        if (this.guardianSystem) {
+          this.guardianSystem.update(dt);
+        }
+        this.updateFieldDropsAndEffects(dt);
+      } else {
+        // 몬스터 리스폰 (봉인탑 층주 강림 후 또는 다음 층 대기 중에는 일반몹 스폰 중단)
+        const stage = this.getCurrentStageDef();
+        const blockTowerSpawn =
+          this.inTower &&
+          this.towerAndEventSystem &&
+          (this.towerAndEventSystem.bossSpawned || this.towerAndEventSystem.pendingNextFloorTimer > 0);
+        if (!blockTowerSpawn) {
+          this.spawnTimer -= dt;
+          if (this.spawnTimer <= 0) {
+            this.spawnTimer = stage.spawnInterval;
+            const batch = this.inDungeon ? 3 : 2;
+            for (let i = 0; i < batch; i++) {
+              this.spawnRegularMonster(false);
+            }
           }
         }
-      }
 
-      // 주인공 업데이트
-      this.hero.update(dt, {
-        manualInput: this.ui.getManualMoveVector(),
-        autoHunt: this.state.autoHunt,
-        skillAutoMap: this.state.skillAuto,
-        ultAuto: this.state.ultAuto,
-        monsters: this.monsters,
-        combatSystem: this.combat,
-        onUsePotion: (manual) => this.tryUsePotion(manual),
-        onFeverBanner: () => {
-          this.recalculateHeroStats(true);
-          this.ui.showFeverBanner();
-          if (this.battleCinema) this.battleCinema.triggerChulduCutIn();
-          if (this.audioSystem) this.audioSystem.playChuldu();
+        // 주인공 업데이트
+        this.hero.update(dt, {
+          manualInput: this.ui.getManualMoveVector(),
+          autoHunt: this.state.autoHunt,
+          skillAutoMap: this.state.skillAuto,
+          ultAuto: this.state.ultAuto,
+          monsters: this.monsters,
+          combatSystem: this.combat,
+          onUsePotion: (manual) => this.tryUsePotion(manual),
+          onFeverBanner: () => {
+            this.recalculateHeroStats(true);
+            this.ui.showFeverBanner();
+            if (this.battleCinema) this.battleCinema.triggerChulduCutIn();
+            if (this.audioSystem) this.audioSystem.playChuldu();
+          }
+        });
+
+        // 동행 수호령(힙망/효비) 및 5단계 옥마패 관통 검기 업데이트
+        if (this.guardianSystem) {
+          this.guardianSystem.update(dt);
         }
-      });
 
-      // 동행 수호령(힙망/효비) 및 5단계 옥마패 관통 검기 업데이트
-      if (this.guardianSystem) {
-        this.guardianSystem.update(dt);
-      }
-
-      // 몬스터 AI, 5대 보스 설화 기믹 업데이트 & 보스 타임아웃 체크
-      for (let i = this.monsters.length - 1; i >= 0; i--) {
-        const m = this.monsters[i];
-        if (m.dead) {
-          this.monsters.splice(i, 1);
-          continue;
-        }
-        if (m.isBoss && !this.inTower) {
-          m.bossLifeTimer -= dt;
-          if (m.bossLifeTimer <= 0) {
-            this.activeBoss = null;
-            if (this.battleCinema) this.battleCinema.hideBossHudImmediate();
+        // 몬스터 AI, 5대 보스 설화 기믹 업데이트 & 보스 타임아웃 체크
+        for (let i = this.monsters.length - 1; i >= 0; i--) {
+          const m = this.monsters[i];
+          if (m.dead) {
             this.monsters.splice(i, 1);
-            this.ui.showToast("⏳ 보스 토벌 제한시간이 초과되어 도깨비 두목이 안개 속으로 도주했습니다.");
             continue;
           }
+          if (m.isBoss && !this.inTower) {
+            m.bossLifeTimer -= dt;
+            if (m.bossLifeTimer <= 0) {
+              this.activeBoss = null;
+              if (this.battleCinema) this.battleCinema.hideBossHudImmediate();
+              this.monsters.splice(i, 1);
+              this.ui.showToast("⏳ 보스 토벌 제한시간이 초과되어 도깨비 두목이 안개 속으로 도주했습니다.");
+              continue;
+            }
+          }
+          m.update(dt, this.hero, this.monsters, this.combat);
         }
-        m.update(dt, this.hero, this.monsters, this.combat);
-      }
 
-      // 이펙트, 적 장판(수몰 독안개 / 관인 낙하 / 돌탑 낙하), 장비 빛기둥 루팅 및 전체 맵 자석 루팅 업데이트
-      this.updateFieldDropsAndEffects(dt);
+        // 이펙트, 적 장판(수몰 독안개 / 관인 낙하 / 돌탑 낙하), 장비 빛기둥 루팅 및 전체 맵 자석 루팅 업데이트
+        this.updateFieldDropsAndEffects(dt);
 
-      // 피버 상태 또는 독안개 명중 디버프 변화 시 즉시 스탯 재계산
-      if (wasFever !== this.hero.isFever || prevAccDebuff !== this.hero.activeAccDebuff) {
-        this.recalculateHeroStats(true);
-      }
+        // 피버 상태 또는 독안개 명중 디버프 변화 시 즉시 스탯 재계산
+        if (wasFever !== this.hero.isFever || prevAccDebuff !== this.hero.activeAccDebuff) {
+          this.recalculateHeroStats(true);
+        }
 
-      // 체력 0 도달 시 안전 사냥터 후퇴
-      if (this.hero.hp <= 0) {
-        this.handleHeroRetreat();
+        // 체력 0 도달 시 안전 사냥터 후퇴
+        if (this.hero.hp <= 0) {
+          this.handleHeroRetreat();
+        }
       }
     } else {
       // 히트스톱 중에는 자석 루팅과 파티클만 부드럽게 진행

@@ -8,6 +8,33 @@ export const WORLD_CONFIG = {
 };
 
 /**
+ * 안전 거점: 진안읍 야행청 거점 마을 (전투/몬스터 젠 정지, 정비 및 출정 맵 선택 전용)
+ */
+export const VILLAGE_STAGE = {
+  id: "village_hub",
+  index: -1,
+  chapter: "안전 거점 · 야행청 감영 마을",
+  chapterLabel: "안전 거점 · 야행청 감영 마을",
+  name: "🏮 진안읍 야행청 거점 마을",
+  regionTitle: "진안읍 · 야행청 암행 거점 마을",
+  recAccuracy: 0,
+  recPower: 0,
+  loreSummary: "밤안개를 피해 장비를 재연마하고 출정할 사냥터를 고르는 안전한 아군 거점입니다.",
+  monsterReason: "결계가 쳐진 안전 거점으로 괴이가 출몰하지 않습니다.",
+  maxMonsters: 0,
+  spawnInterval: 999,
+  theme: {
+    groundBase: "#1b2232",
+    groundTile: "#242e42",
+    accentColor: "#ffd166",
+    fogColor: "rgba(255, 209, 102, 0.08)",
+    propType: "market"
+  },
+  monsters: [],
+  boss: null
+};
+
+/**
  * 보스 소환 기믹(분신/호위병)에서 즉시 참조할 수 있는 몬스터 원형 카탈로그
  */
 export const SUMMON_MONSTER_TEMPLATES = {

@@ -63,6 +63,8 @@ export class UiSystem {
     this.equipTierFilter = "all"; // "all" | "high" | "low"
     this.equipRarityFilter = "all"; // "all" | "legendary" | "epic" | "low"
     this.selectedCompareUid = null;
+    this.deployMapFilter = "all"; // "all" | "part1" | "part2" | "part3" | "ch2"
+    this.selectedDeployStageIndex = 0;
     this.upgradeBuyMode = 1; // 1 | 10 | "max"
     this.activeModalId = null;
     this._hudCache = {};
@@ -112,6 +114,16 @@ export class UiSystem {
       hudExpText: document.getElementById("hud-exp-text"),
 
       normalStageControls: document.getElementById("normal-stage-controls"),
+      villageStageControls: document.getElementById("village-stage-controls"),
+      villageHubBanner: document.getElementById("village-hub-banner"),
+      btnReturnVillage: document.getElementById("btn-return-village"),
+      btnOpenDeployMap: document.getElementById("btn-open-deploy-map"),
+      btnQuickDeploy: document.getElementById("btn-quick-deploy"),
+      btnOpenRegionGuideVillage: document.getElementById("btn-open-region-guide-village"),
+      btnVhbDeploy: document.getElementById("btn-vhb-deploy"),
+      btnVhbEquip: document.getElementById("btn-vhb-equip"),
+      btnVhbInn: document.getElementById("btn-vhb-inn"),
+      btnVhbGuide: document.getElementById("btn-vhb-guide"),
       stageChapterLabel: document.getElementById("stage-chapter-label"),
       btnOpenRegionGuide: document.getElementById("btn-open-region-guide"),
       btnOpenRegionGuideMenu: document.getElementById("btn-open-region-guide-menu"),
@@ -247,6 +259,10 @@ export class UiSystem {
       regionGuideTabs: document.getElementById("region-guide-tabs"),
       regionGuideCurrent: document.getElementById("region-guide-current"),
       regionGuideList: document.getElementById("region-guide-list"),
+      modalDeployMap: document.getElementById("modal-deploy-map"),
+      deployMapTabs: document.getElementById("deploy-map-tabs"),
+      deployPreviewCard: document.getElementById("deploy-preview-card"),
+      deployMapList: document.getElementById("deploy-map-list"),
       rankingModalTabs: document.getElementById("ranking-modal-tabs"),
       btnRankingRefresh: document.getElementById("btn-ranking-refresh"),
       rtabPanelPersonal: document.getElementById("rtab-panel-personal"),
@@ -642,8 +658,51 @@ export class UiSystem {
     if (this.el.btnOpenRegionGuide) {
       this.el.btnOpenRegionGuide.addEventListener("click", () => this.openModal("modal-region-guide"));
     }
+    if (this.el.btnOpenRegionGuideVillage) {
+      this.el.btnOpenRegionGuideVillage.addEventListener("click", () => this.openModal("modal-region-guide"));
+    }
     if (this.el.btnOpenRegionGuideMenu) {
       this.el.btnOpenRegionGuideMenu.addEventListener("click", () => this.openModal("modal-region-guide"));
+    }
+    if (this.el.btnReturnVillage) {
+      this.el.btnReturnVillage.addEventListener("click", () => {
+        this.game.enterVillageBase(true);
+      });
+    }
+    if (this.el.btnOpenDeployMap) {
+      this.el.btnOpenDeployMap.addEventListener("click", () => {
+        this.openDeployMapModal(this.game.state.stageIndex);
+      });
+    }
+    if (this.el.btnQuickDeploy) {
+      this.el.btnQuickDeploy.addEventListener("click", () => {
+        this.game.deployFromVillage(this.game.state.stageIndex || 0);
+      });
+    }
+    if (this.el.btnVhbDeploy) {
+      this.el.btnVhbDeploy.addEventListener("click", () => {
+        this.openDeployMapModal(this.game.state.stageIndex);
+      });
+    }
+    if (this.el.btnVhbEquip) {
+      this.el.btnVhbEquip.addEventListener("click", () => this.openModal("modal-equip"));
+    }
+    if (this.el.btnVhbInn) {
+      this.el.btnVhbInn.addEventListener("click", () => this.openModal("modal-inn"));
+    }
+    if (this.el.btnVhbGuide) {
+      this.el.btnVhbGuide.addEventListener("click", () => this.openModal("modal-region-guide"));
+    }
+    if (this.el.deployMapTabs) {
+      this.el.deployMapTabs.querySelectorAll(".filter-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          this.deployMapFilter = tab.dataset.dmtab || "all";
+          this.el.deployMapTabs.querySelectorAll(".filter-tab").forEach((b) => {
+            b.classList.toggle("active", b === tab);
+          });
+          this.renderDeployMapModal();
+        });
+      });
     }
     if (this.el.stageLoreStrip) {
       this.el.stageLoreStrip.addEventListener("click", () => this.openModal("modal-region-guide"));
@@ -1158,7 +1217,8 @@ export class UiSystem {
       this.el.modalOffline,
       this.el.modalRanking,
       this.el.modalPwaShare,
-      this.el.modalRegionGuide
+      this.el.modalRegionGuide,
+      this.el.modalDeployMap
     ].forEach((m) => {
       if (!m) return;
       const isTarget = m.id === modalId;
@@ -1194,6 +1254,123 @@ export class UiSystem {
     else if (this.activeModalId === "modal-ranking") this.renderRankingModal(isPeriodic);
     else if (this.activeModalId === "modal-pwa-share") this.renderPwaShareModal(isPeriodic);
     else if (this.activeModalId === "modal-region-guide") this.renderRegionGuideModal(isPeriodic);
+    else if (this.activeModalId === "modal-deploy-map") this.renderDeployMapModal(isPeriodic);
+  }
+
+  openDeployMapModal(preselectIndex = null) {
+    const unlockedMax = Math.max(0, this.game.state.unlockedStageIndex || 0);
+    const targetIdx = typeof preselectIndex === "number" ? preselectIndex : (this.game.state.stageIndex || 0);
+    this.selectedDeployStageIndex = Math.max(0, Math.min(unlockedMax, targetIdx));
+    this.openModal("modal-deploy-map");
+  }
+
+  renderDeployMapModal(isPeriodic = false) {
+    if (isPeriodic) return;
+    if (!this.el.deployPreviewCard || !this.el.deployMapList) return;
+
+    const st = this.game.state;
+    const unlockedMax = Math.max(0, st.unlockedStageIndex || 0);
+    const myCp = computeUnifiedCombatPower(this.game.hero?.stats, st.tier || 1);
+    const myAcc = Math.round(this.game.hero?.stats?.accuracy || 100);
+    const inVillage = Boolean(this.game.inVillage);
+
+    const selIdx = Math.max(0, Math.min(STAGES.length - 1, this.selectedDeployStageIndex || 0));
+    const sel = STAGES[selIdx] || STAGES[0];
+    const selUnlocked = sel.index <= unlockedMax;
+    const selCode = sel.displayCode || sel.id;
+    const selTierText = sel.index >= 17 ? "T5~T6 정예·신기" : sel.index >= 15 ? "T5 어사 정예 (보스 T6)" : `T${Math.min(5, Math.floor(sel.index / 3) + 1)}~T5 장비`;
+    const bossDrops = (sel.boss?.drops || []).map((d) => {
+      const meta = CODEX_ITEMS.find((c) => c.id === d.itemId);
+      return meta ? `${meta.emoji}${meta.name}` : d.itemId;
+    }).slice(0, 3).join(", ");
+
+    // 1. 선택한 출정 맵 상세 프리뷰 카드
+    this.el.deployPreviewCard.innerHTML = `
+      <div class="dp-top-row">
+        <span class="dp-chapter-chip">${this.escapeHtml(sel.chapterLabel || sel.chapter || "")}</span>
+        <span class="dp-unlock-chip">${inVillage ? "🏮 마을 출정 준비 완료" : "⚠️ 사냥 중 — 마을 귀환 후 출정 가능"}</span>
+      </div>
+      <div class="dp-title">[${this.escapeHtml(selCode)}] ${this.escapeHtml(sel.name.replace(/^\[제\d장\]\s*/, "").replace(/^\d+-\d+\s*/, ""))}</div>
+      <div class="dp-region">📍 ${this.escapeHtml(sel.regionTitle || "진안·전주")}</div>
+      <p class="dp-lore">${this.escapeHtml(sel.loreSummary || "")}</p>
+      <div class="dp-stats-grid">
+        <div><strong>권장 전투력:</strong> ${(sel.recPower || 0).toLocaleString()} <small style="color:${myCp >= (sel.recPower || 0) ? "#38E4AE" : "#FFD166"};">(내 전투력 ${myCp.toLocaleString()})</small></div>
+        <div><strong>권장 명중:</strong> ${sel.recAccuracy} <small style="color:${myAcc >= sel.recAccuracy ? "#38E4AE" : "#FF6B6B"};">(내 명중 ${myAcc})</small></div>
+        <div><strong>주요 드랍:</strong> 🪙 엽전 · 🔥 혼불 · 🛡️ ${selTierText}${bossDrops ? ` · ${this.escapeHtml(bossDrops)}` : ""}</div>
+        <div><strong>관문 수괴:</strong> <span style="color:#FF8FA3;">${this.escapeHtml(sel.boss?.name || "")}</span></div>
+      </div>
+      <div class="dp-action-row">
+        ${
+          inVillage
+            ? `<button id="btn-deploy-confirm" class="gold-btn large" ${selUnlocked ? "" : "disabled"}>⚔️ [${this.escapeHtml(selCode)}] 출정하기</button>`
+            : `<button id="btn-deploy-return-village" class="gold-btn large">🏮 마을 귀환 후 이 맵으로 출정</button>`
+        }
+        <button id="btn-deploy-open-guide" class="sub-btn" style="padding:9px 12px; font-size:12px;">🗺️ 진안 기행 보기</button>
+      </div>
+    `;
+
+    const btnConfirm = this.el.deployPreviewCard.querySelector("#btn-deploy-confirm");
+    if (btnConfirm) {
+      btnConfirm.addEventListener("click", () => {
+        this.closeModal();
+        this.game.deployFromVillage(sel.index);
+      });
+    }
+    const btnRet = this.el.deployPreviewCard.querySelector("#btn-deploy-return-village");
+    if (btnRet) {
+      btnRet.addEventListener("click", () => {
+        this.closeModal();
+        this.game.enterVillageBase(true, sel.index);
+      });
+    }
+    const btnGuide = this.el.deployPreviewCard.querySelector("#btn-deploy-open-guide");
+    if (btnGuide) {
+      btnGuide.addEventListener("click", () => {
+        this.openModal("modal-region-guide");
+      });
+    }
+
+    // 2. 챕터·권역별 사냥터 목록
+    const filtered = STAGES.filter((s) => {
+      if (this.deployMapFilter === "part1") return s.index >= 0 && s.index <= 4;
+      if (this.deployMapFilter === "part2") return s.index >= 5 && s.index <= 9;
+      if (this.deployMapFilter === "part3") return s.index >= 10 && s.index <= 14;
+      if (this.deployMapFilter === "ch2") return s.index >= 15;
+      return true;
+    });
+
+    let listHtml = "";
+    for (const s of filtered) {
+      const isUnlocked = s.index <= unlockedMax;
+      const isSel = s.index === sel.index;
+      const code = s.displayCode || s.id;
+      const cleanName = s.name.replace(/^\[제\d장\]\s*/, "").replace(/^\d+-\d+\s*/, "");
+
+      listHtml += `
+        <button class="dp-stage-row ${isSel ? "selected" : ""} ${!isUnlocked ? "locked" : ""}" data-dm-idx="${s.index}">
+          <div class="dp-row-left">
+            <span class="dp-code-pill">${isUnlocked ? this.escapeHtml(code) : "🔒"}</span>
+            <div class="dp-row-text">
+              <div class="dp-row-name">${this.escapeHtml(cleanName)}</div>
+              <div class="dp-row-sub">${this.escapeHtml(s.regionTitle || "")}</div>
+            </div>
+          </div>
+          <div class="dp-row-right">
+            <span class="dp-mini-chip">명중 ${s.recAccuracy}</span>
+            <span class="dp-mini-chip gold">전투력 ${(s.recPower || 0).toLocaleString()}</span>
+          </div>
+        </button>
+      `;
+    }
+    this.el.deployMapList.innerHTML = listHtml;
+
+    this.el.deployMapList.querySelectorAll("[data-dm-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.dmIdx);
+        this.selectedDeployStageIndex = idx;
+        this.renderDeployMapModal();
+      });
+    });
   }
 
   renderRegionGuideModal(isPeriodic = false) {
@@ -1295,7 +1472,11 @@ export class UiSystem {
       btn.addEventListener("click", () => {
         const idx = Number(btn.dataset.rgGo);
         this.closeModal();
-        this.game.requestStageTransition(idx);
+        if (this.game.inVillage) {
+          this.openDeployMapModal(idx);
+        } else {
+          this.game.enterVillageBase(true, idx);
+        }
       });
     });
   }
@@ -2760,8 +2941,26 @@ export class UiSystem {
       this.el.hudExpText.textContent = expText;
     }
 
-    // 2. 중앙 사냥터 vs 권장 명중 상태 / 일일 던전 / 마이산 봉인탑 타이머
-    if (g.inTower && g.towerAndEventSystem) {
+    // 2. 중앙 사냥터 vs 마을 거점 / 일일 던전 / 마이산 봉인탑 타이머
+    if (g.inVillage) {
+      this.el.normalStageControls.classList.add("hidden");
+      this.el.dungeonStageControls.classList.add("hidden");
+      if (this.el.towerStageControls) this.el.towerStageControls.classList.add("hidden");
+      if (this.el.villageStageControls) this.el.villageStageControls.classList.remove("hidden");
+      if (this.el.villageHubBanner) this.el.villageHubBanner.classList.remove("hidden");
+      this.el.bossPanel.classList.add("hidden");
+      if (this.el.btnQuickDeploy) {
+        const lastSt = STAGES[st.stageIndex] || STAGES[0];
+        const code = lastSt.displayCode || lastSt.id;
+        const quickTxt = `⚡ 바로 출정 (${code})`;
+        if (c.quickDeployText !== quickTxt) {
+          c.quickDeployText = quickTxt;
+          this.el.btnQuickDeploy.textContent = quickTxt;
+        }
+      }
+    } else if (g.inTower && g.towerAndEventSystem) {
+      if (this.el.villageStageControls) this.el.villageStageControls.classList.add("hidden");
+      if (this.el.villageHubBanner) this.el.villageHubBanner.classList.add("hidden");
       const ts = g.towerAndEventSystem;
       this.el.normalStageControls.classList.add("hidden");
       this.el.dungeonStageControls.classList.add("hidden");
@@ -2787,6 +2986,8 @@ export class UiSystem {
         this.el.chkTowerAutoNext.checked = Boolean(st.tower?.autoClimb);
       }
     } else if (g.inDungeon) {
+      if (this.el.villageStageControls) this.el.villageStageControls.classList.add("hidden");
+      if (this.el.villageHubBanner) this.el.villageHubBanner.classList.add("hidden");
       this.el.normalStageControls.classList.add("hidden");
       this.el.dungeonStageControls.classList.remove("hidden");
       if (this.el.towerStageControls) this.el.towerStageControls.classList.add("hidden");
@@ -2794,6 +2995,8 @@ export class UiSystem {
       this.el.dungeonTimerText.textContent = `${Math.max(0, g.dungeonTimer).toFixed(1)}초`;
       this.el.dungeonGoldText.textContent = `+${g.dungeonEarnedGold.toLocaleString()} 엽전`;
     } else {
+      if (this.el.villageStageControls) this.el.villageStageControls.classList.add("hidden");
+      if (this.el.villageHubBanner) this.el.villageHubBanner.classList.add("hidden");
       this.el.normalStageControls.classList.remove("hidden");
       this.el.dungeonStageControls.classList.add("hidden");
       if (this.el.towerStageControls) this.el.towerStageControls.classList.add("hidden");
