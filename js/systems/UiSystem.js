@@ -108,6 +108,7 @@ export class UiSystem {
       normalStageControls: document.getElementById("normal-stage-controls"),
       stageChapterLabel: document.getElementById("stage-chapter-label"),
       btnOpenRegionGuide: document.getElementById("btn-open-region-guide"),
+      btnOpenRegionGuideMenu: document.getElementById("btn-open-region-guide-menu"),
       stageLoreStrip: document.getElementById("stage-lore-strip"),
       stageSelect: document.getElementById("stage-select"),
       stageAccStatus: document.getElementById("stage-acc-status"),
@@ -629,6 +630,9 @@ export class UiSystem {
     }
     if (this.el.btnOpenRegionGuide) {
       this.el.btnOpenRegionGuide.addEventListener("click", () => this.openModal("modal-region-guide"));
+    }
+    if (this.el.btnOpenRegionGuideMenu) {
+      this.el.btnOpenRegionGuideMenu.addEventListener("click", () => this.openModal("modal-region-guide"));
     }
     if (this.el.stageLoreStrip) {
       this.el.stageLoreStrip.addEventListener("click", () => this.openModal("modal-region-guide"));
