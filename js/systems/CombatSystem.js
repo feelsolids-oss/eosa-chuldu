@@ -474,7 +474,7 @@ export class CombatSystem {
         actionCount: 0,
         swingPulse: 0,
         age: 0,
-        maxLife: 1.75 + delay + Math.random() * 0.15
+        maxLife: 4.75 + delay + Math.random() * 0.15
       });
     }
 
@@ -1131,12 +1131,12 @@ export class CombatSystem {
         s.x = s.goalX;
         s.y = s.goalY;
 
-        // 포위 완료 후 병종별 고유 공격 모션 (최대 2회 발동)
-        if (!this.suppressVfx && s.actionCount < 2) {
+        // 포위 완료 후 병종별 고유 공격 모션 (유지시간 3초 증가에 맞춰 최대 6회 발동)
+        if (!this.suppressVfx && s.actionCount < 6) {
           s.actionTimer -= dt;
           if (s.actionTimer <= 0) {
             s.actionCount += 1;
-            s.actionTimer = 0.42 + Math.random() * 0.22;
+            s.actionTimer = 0.55 + Math.random() * 0.28;
             s.swingPulse = 1.0;
 
             const tx = s.target && !s.target.dead ? s.target.x : s.aimX;
