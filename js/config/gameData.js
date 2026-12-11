@@ -1324,6 +1324,440 @@ export const STAGES = [
         { itemId: "millennium_moss_stone", chance: 1.0 }
       ]
     }
+  },
+  // ===== 제2장 · 전주·완주 감영 (2-1 ~ 2-5, 인덱스 15 ~ 19, T5~T6 상위 장비 파밍) =====
+  {
+    id: "c2-1",
+    displayCode: "2-1",
+    chapterGroup: "ch2",
+    index: 15,
+    chapter: "제2장 · 전주·완주 감영",
+    chapterLabel: "제2장 · 전주·완주 감영",
+    name: "[제2장] 2-1 풍남문 야간 순찰로",
+    regionTitle: "전주시 완산구 · 풍남문 남문 성곽 야간 순찰로",
+    recAccuracy: 565,
+    recPower: 118000,
+    loreSummary: "진안고원의 흑막 배후가 전라감영에 있음을 밝힌 야행어사가 한밤중 굳게 닫힌 전주 풍남문 성곽 순찰로로 잠입했습니다.",
+    monsterReason: "부패 감영의 밀명을 받은 철갑 포졸귀와 야간 통행세를 뜯는 감영 순찰 무사들이 성문을 봉쇄하고 있습니다.",
+    maxMonsters: 25,
+    spawnInterval: 0.64,
+    theme: {
+      groundBase: "#171824",
+      groundTile: "#212336",
+      accentColor: "#f59e0b",
+      fogColor: "rgba(56, 42, 74, 0.26)",
+      propType: "market"
+    },
+    monsters: [
+      {
+        id: "c2_pojol_pungnammun",
+        type: "monster_pojol",
+        name: "풍남문 철갑 포졸귀",
+        color: "#3f4663",
+        accent: "#f59e0b",
+        hp: 255000,
+        atk: 820,
+        evasion: 560,
+        speed: 102,
+        radius: 22,
+        exp: 10800,
+        gold: [9500, 12800],
+        soulChance: 0.62,
+        drops: [
+          { itemId: "broken_yukmo_club", chance: 0.22 },
+          { itemId: "broken_corrupt_seal", chance: 0.20 }
+        ]
+      },
+      {
+        id: "c2_warrior_pungnammun",
+        type: "monster_warrior",
+        name: "감영 야간 순찰 무사",
+        color: "#3b175c",
+        accent: "#fbbf24",
+        hp: 280000,
+        atk: 870,
+        evasion: 570,
+        speed: 108,
+        radius: 24,
+        exp: 11800,
+        gold: [10400, 14000],
+        soulChance: 0.64,
+        drops: [
+          { itemId: "golden_geumcheok_shard", chance: 0.20 },
+          { itemId: "broken_corrupt_seal", chance: 0.20 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_c2_pungnammun_captain",
+      type: "dokkaebi_ssireum",
+      name: "수문장 철갑 포교",
+      titleTag: "풍남문 야간 봉쇄를 지휘하는 철갑 수문장",
+      color: "#9a3412",
+      accent: "#fbbf24",
+      hp: 4600000,
+      atk: 960,
+      evasion: 578,
+      speed: 112,
+      radius: 44,
+      bossScale: 2.35,
+      knockbackImmune: true,
+      pattern: "ssireum_charge",
+      exp: 185000,
+      gold: [195000, 250000],
+      soulCount: 175,
+      drops: [
+        { itemId: "broken_corrupt_seal", chance: 1.0 },
+        { itemId: "golden_geumcheok_shard", chance: 0.90 }
+      ]
+    }
+  },
+  {
+    id: "c2-2",
+    displayCode: "2-2",
+    chapterGroup: "ch2",
+    index: 16,
+    chapter: "제2장 · 전주·완주 감영",
+    chapterLabel: "제2장 · 전주·완주 감영",
+    name: "[제2장] 2-2 객사 뒷골목 밀거래소",
+    regionTitle: "전주시 완산구 · 풍패지관 객사 뒷골목 암시장",
+    recAccuracy: 615,
+    recPower: 155000,
+    loreSummary: "왕의 전패를 모신 전주 객사 뒤편 어두운 골목에서, 진안과 완주에서 수탈한 공물과 은닉 엽전을 빼돌리는 비밀 암시장이 열리고 있습니다.",
+    monsterReason: "밀거래 장부를 감춘 환곡 아전귀와 금궤를 지키는 솥뚜껑 철갑 도깨비들이 골목 어귀를 봉쇄했습니다.",
+    maxMonsters: 25,
+    spawnInterval: 0.62,
+    theme: {
+      groundBase: "#1e161c",
+      groundTile: "#2b1f28",
+      accentColor: "#fb7185",
+      fogColor: "rgba(98, 36, 58, 0.25)",
+      propType: "market"
+    },
+    monsters: [
+      {
+        id: "c2_ajeon_gaeksa",
+        type: "monster_ajeon",
+        name: "객사 암시장 장부 아전귀",
+        color: "#6d2849",
+        accent: "#fb7185",
+        hp: 365000,
+        atk: 1040,
+        evasion: 610,
+        speed: 100,
+        radius: 22,
+        exp: 15200,
+        gold: [13800, 18500],
+        soulChance: 0.64,
+        drops: [
+          { itemId: "hole_grain_measure", chance: 0.22 },
+          { itemId: "forged_ginseng_ledger", chance: 0.22 }
+        ]
+      },
+      {
+        id: "c2_cauldron_gaeksa",
+        type: "dokkaebi_cauldron",
+        name: "밀거래소 철갑 방패 도깨비",
+        color: "#52525b",
+        accent: "#f43f5e",
+        hp: 405000,
+        atk: 1100,
+        evasion: 620,
+        speed: 94,
+        radius: 24,
+        exp: 16500,
+        gold: [14800, 19800],
+        soulChance: 0.66,
+        drops: [
+          { itemId: "broken_corrupt_seal", chance: 0.22 },
+          { itemId: "jeongcheon_persimmon_pack", chance: 0.20 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_c2_gaeksa_tycoon",
+      type: "monster_satto",
+      name: "거상 만석꾼 진대감",
+      titleTag: "전주 암시장과 감영 뇌물을 주무르는 흑막 거상",
+      color: "#881337",
+      accent: "#ffd166",
+      hp: 6700000,
+      atk: 1220,
+      evasion: 628,
+      speed: 102,
+      radius: 44,
+      bossScale: 2.38,
+      knockbackImmune: true,
+      pattern: "satto_seal_drop",
+      exp: 260000,
+      gold: [275000, 350000],
+      soulCount: 205,
+      drops: [
+        { itemId: "forged_ginseng_ledger", chance: 1.0 },
+        { itemId: "broken_corrupt_seal", chance: 1.0 }
+      ]
+    }
+  },
+  {
+    id: "c2-3",
+    displayCode: "2-3",
+    chapterGroup: "ch2",
+    index: 17,
+    chapter: "제2장 · 전주·완주 감영",
+    chapterLabel: "제2장 · 전주·완주 감영",
+    name: "[제2장] 2-3 완산칠봉 도깨비 숲",
+    regionTitle: "전주시 완산구 · 완산칠봉 깊은 밤 도깨비 숲길",
+    recAccuracy: 670,
+    recPower: 205000,
+    loreSummary: "전주 시내를 내려다보는 완산칠봉 능선 숲에 감영의 비술로 풀려난 환혹의 안개가 퍼져 백성들과 첩자들의 정신을 홀리고 있습니다.",
+    monsterReason: "완산칠봉 숲속에서 춤추는 자색 현혹 도깨비불과 환술에 물든 몽당비 도깨비 무리가 사방에서 습격합니다.",
+    maxMonsters: 25,
+    spawnInterval: 0.60,
+    theme: {
+      groundBase: "#141026",
+      groundTile: "#1e183a",
+      accentColor: "#c084fc",
+      fogColor: "rgba(92, 42, 138, 0.28)",
+      propType: "forest"
+    },
+    monsters: [
+      {
+        id: "c2_fire_wansan",
+        type: "monster_fire",
+        name: "완산칠봉 현혹 도깨비불",
+        color: "#9333ea",
+        accent: "#e9d5ff",
+        hp: 510000,
+        atk: 1320,
+        evasion: 668,
+        speed: 110,
+        radius: 19,
+        isRanged: true,
+        attackRange: 240,
+        exp: 21500,
+        gold: [19500, 26000],
+        soulChance: 0.68,
+        drops: [
+          { itemId: "fox_spirit_orb", chance: 0.24 },
+          { itemId: "jinan_ginseng_root", chance: 0.20 }
+        ]
+      },
+      {
+        id: "c2_broom_wansan",
+        type: "dokkaebi_broom",
+        name: "칠봉 환술 도깨비",
+        color: "#6b21a8",
+        accent: "#c084fc",
+        hp: 555000,
+        atk: 1400,
+        evasion: 676,
+        speed: 104,
+        radius: 20,
+        exp: 23500,
+        gold: [21000, 28200],
+        soulChance: 0.70,
+        drops: [
+          { itemId: "fox_spirit_orb", chance: 0.22 },
+          { itemId: "old_paeraengi", chance: 0.22 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_c2_wansan_fox",
+      type: "dokkaebi_fox",
+      name: "천년 구미호 현혹령",
+      titleTag: "완산칠봉 숲을 환술로 뒤덮은 감영의 요호",
+      color: "#581c87",
+      accent: "#f0abfc",
+      hp: 9600000,
+      atk: 1560,
+      evasion: 688,
+      speed: 116,
+      radius: 42,
+      bossScale: 2.35,
+      knockbackImmune: false,
+      pattern: "fox_illusion",
+      exp: 365000,
+      gold: [380000, 485000],
+      soulCount: 240,
+      drops: [
+        { itemId: "fox_spirit_orb", chance: 1.0 },
+        { itemId: "jinan_ginseng_root", chance: 0.95 }
+      ]
+    }
+  },
+  {
+    id: "c2-4",
+    displayCode: "2-4",
+    chapterGroup: "ch2",
+    index: 18,
+    chapter: "제2장 · 전주·완주 감영",
+    chapterLabel: "제2장 · 전주·완주 감영",
+    name: "[제2장] 2-4 전주천 수문 비밀 창고",
+    regionTitle: "전주시 완산구 · 전주천 지하 수문 비자금 창고",
+    recAccuracy: 730,
+    recPower: 270000,
+    loreSummary: "전주천 물길 아래 숨겨진 감영 비밀 수문 창고에는 팔도에서 긁어모은 은닉 금괴와 조세 장부가 산처럼 쌓여 있습니다.",
+    monsterReason: "수문 아래 독기에 젖은 심연 수귀와 비자금 창고를 사수하는 거석 골렘들이 침입자를 막아섭니다.",
+    maxMonsters: 25,
+    spawnInterval: 0.58,
+    theme: {
+      groundBase: "#0c1824",
+      groundTile: "#132638",
+      accentColor: "#22d3ee",
+      fogColor: "rgba(18, 72, 92, 0.29)",
+      propType: "river"
+    },
+    monsters: [
+      {
+        id: "c2_water_jeonjucheon",
+        type: "monster_water",
+        name: "수문 창고 심연 수귀",
+        color: "#0e7490",
+        accent: "#22d3ee",
+        hp: 740000,
+        atk: 1720,
+        evasion: 726,
+        speed: 106,
+        radius: 22,
+        exp: 31000,
+        gold: [28500, 38000],
+        soulChance: 0.72,
+        drops: [
+          { itemId: "yongdam_black_scale", chance: 0.24 },
+          { itemId: "hole_grain_measure", chance: 0.22 }
+        ]
+      },
+      {
+        id: "c2_golem_jeonjucheon",
+        type: "monster_golem",
+        name: "비자금 수호 석문 골렘",
+        color: "#334155",
+        accent: "#38bdf8",
+        hp: 820000,
+        atk: 1840,
+        evasion: 736,
+        speed: 90,
+        radius: 25,
+        exp: 34000,
+        gold: [31000, 41500],
+        soulChance: 0.74,
+        drops: [
+          { itemId: "millennium_moss_stone", chance: 0.24 },
+          { itemId: "broken_corrupt_seal", chance: 0.24 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_c2_ibang_treasurer",
+      type: "monster_imugi",
+      name: "감영 비자금 총책 이방",
+      titleTag: "전주천 수문 비자금과 독무 결계를 총괄하는 흑막 이방",
+      color: "#155e75",
+      accent: "#22d3ee",
+      hp: 14200000,
+      atk: 2050,
+      evasion: 744,
+      speed: 112,
+      radius: 45,
+      bossScale: 2.4,
+      knockbackImmune: true,
+      pattern: "imugi_poison_mist",
+      exp: 520000,
+      gold: [540000, 690000],
+      soulCount: 280,
+      drops: [
+        { itemId: "yongdam_black_scale", chance: 1.0 },
+        { itemId: "hole_grain_measure", chance: 1.0 }
+      ]
+    }
+  },
+  {
+    id: "c2-5",
+    displayCode: "2-5",
+    chapterGroup: "ch2",
+    index: 19,
+    chapter: "제2장 · 전주·완주 감영",
+    chapterLabel: "제2장 · 전주·완주 감영",
+    name: "[제2장] 2-5 전라감영 선화당 결전",
+    regionTitle: "전주시 완산구 · 전라감영 선화당 본영 대청",
+    recAccuracy: 800,
+    recPower: 360000,
+    loreSummary: "전라도의 모든 수탈과 요괴 결탁을 조종해 온 탐관오리 전라감사가 선화당 본영에서 최후의 호위 군세를 이끌고 야행어사와 맞섭니다.",
+    monsterReason: "감영 최정예 흑염 친위 무사와 선화당을 지키는 황금 석탑 수호병들이 어사출두를 저지합니다.",
+    maxMonsters: 26,
+    spawnInterval: 0.56,
+    theme: {
+      groundBase: "#18101c",
+      groundTile: "#26182c",
+      accentColor: "#ffd166",
+      fogColor: "rgba(128, 42, 36, 0.27)",
+      propType: "pagoda"
+    },
+    monsters: [
+      {
+        id: "c2_warrior_seonhwadang",
+        type: "monster_warrior",
+        name: "선화당 친위 흑염 무사",
+        color: "#450a0a",
+        accent: "#ffd166",
+        hp: 1120000,
+        atk: 2320,
+        evasion: 794,
+        speed: 112,
+        radius: 25,
+        exp: 46000,
+        gold: [42000, 56000],
+        soulChance: 0.76,
+        drops: [
+          { itemId: "golden_geumcheok_shard", chance: 0.25 },
+          { itemId: "maisan_tapsa_piece", chance: 0.24 }
+        ]
+      },
+      {
+        id: "c2_pagoda_seonhwadang",
+        type: "monster_pagoda",
+        name: "감영 금척 석탑 수호병",
+        color: "#581c87",
+        accent: "#fde047",
+        hp: 1220000,
+        atk: 2480,
+        evasion: 806,
+        speed: 102,
+        radius: 25,
+        exp: 50000,
+        gold: [46000, 61000],
+        soulChance: 0.78,
+        drops: [
+          { itemId: "maisan_tapsa_piece", chance: 0.25 },
+          { itemId: "millennium_moss_stone", chance: 0.25 }
+        ]
+      }
+    ],
+    boss: {
+      id: "boss_c2_jeolla_governor",
+      type: "monster_king",
+      name: "탐관오리 전라감사",
+      titleTag: "전라감영 선화당을 장악한 부패 수괴 · 제2장 최종 보스",
+      color: "#7f1d1d",
+      accent: "#ffd166",
+      hp: 22000000,
+      atk: 2800,
+      evasion: 816,
+      speed: 110,
+      radius: 48,
+      bossScale: 2.55,
+      knockbackImmune: true,
+      pattern: "king_pagoda_thunder",
+      exp: 820000,
+      gold: [850000, 1100000],
+      soulCount: 360,
+      drops: [
+        { itemId: "golden_geumcheok_shard", chance: 1.0 },
+        { itemId: "maisan_tapsa_piece", chance: 1.0 },
+        { itemId: "broken_corrupt_seal", chance: 1.0 }
+      ]
+    }
   }
 ];
 

@@ -2,6 +2,17 @@
  * '어나더던전' 스타일 4부위 장비 드랍 · 영웅/전설 빛기둥(Loot Beam) · 자동 장착/분해 · 슬롯 계승 강화(+0~+20) 시스템
  */
 
+export const MAX_EQUIP_TIER = 6;
+
+export const EQUIP_TIER_LABELS = {
+  1: "T1 초임",
+  2: "T2 순찰",
+  3: "T3 정예",
+  4: "T4 고원",
+  5: "T5 어사 정예",
+  6: "T6 왕실 신기"
+};
+
 export const EQUIP_SLOTS = {
   weapon: {
     id: "weapon",
@@ -10,7 +21,14 @@ export const EQUIP_SLOTS = {
     emoji: "🗡️",
     primaryStat: "atk",
     primaryLabel: "공격력",
-    namesByTier: ["수련 사인검", "청강 사인검", "용담 흑린검", "운일암 파천검", "천명 금척 사인검"]
+    namesByTier: [
+      "수련 사인검",
+      "청강 사인검",
+      "용담 흑린검",
+      "운일암 파천검",
+      "어사 정예 금척 사인검",
+      "왕실 암행 천명 신검"
+    ]
   },
   armor: {
     id: "armor",
@@ -19,7 +37,14 @@ export const EQUIP_SLOTS = {
     emoji: "🥋",
     primaryStat: "maxHp",
     primaryLabel: "최대 체력",
-    namesByTier: ["무명 야행 도포", "삼나무 청람 도포", "수몰 비단 전포", "벼랑 운문 어사포", "일월오봉 천년 도포"]
+    namesByTier: [
+      "무명 야행 도포",
+      "삼나무 청람 도포",
+      "수몰 비단 전포",
+      "벼랑 운문 어사포",
+      "어사 정예 일월오봉 도포",
+      "왕실 암행 봉황 어사포"
+    ]
   },
   hat: {
     id: "hat",
@@ -28,7 +53,14 @@ export const EQUIP_SLOTS = {
     emoji: "🎩",
     primaryStat: "accuracy",
     primaryLabel: "명중",
-    namesByTier: ["대나무 흑립", "청옥 갓끈 흑립", "백년 심안 흑립", "금화 어사화 관모", "마이산 천안 옥립"]
+    namesByTier: [
+      "대나무 흑립",
+      "청옥 갓끈 흑립",
+      "백년 심안 흑립",
+      "금화 어사화 관모",
+      "어사 정예 마이산 옥립",
+      "왕실 암행 어사화 신관"
+    ]
   },
   accessory: {
     id: "accessory",
@@ -37,7 +69,14 @@ export const EQUIP_SLOTS = {
     emoji: "📿",
     primaryStat: "critRatePct",
     primaryLabel: "치명타 확률",
-    namesByTier: ["매듭 호패 노리개", "자수정 술띠 노리개", "흑린 여의주 패물", "금두꺼비 봉인 패", "오방 태극 금척 패"]
+    namesByTier: [
+      "매듭 호패 노리개",
+      "자수정 술띠 노리개",
+      "흑린 여의주 패물",
+      "금두꺼비 봉인 패",
+      "어사 정예 오방 태극패",
+      "왕실 암행 옥새 호패"
+    ]
   }
 };
 
@@ -133,6 +172,15 @@ export const SUBSTAT_DEFS = {
     maxBase: 24.0,
     scoreWeight: 4.5
   },
+  atkSpeedPct: {
+    key: "atkSpeedPct",
+    label: "공격 속도",
+    suffix: "%",
+    decimals: 1,
+    minBase: 1.5,
+    maxBase: 8.5,
+    scoreWeight: 16.0
+  },
   skillCdPct: {
     key: "skillCdPct",
     label: "도술 쿨타임 감소",
@@ -161,14 +209,17 @@ const RARITY_SUBSTAT_SCALE = {
 };
 
 export function getSubStatRangeForItem(def, tier = 1, rarityKey = "rare") {
-  const t = Math.max(1, Math.min(5, Number(tier) || 1));
-  const tierFactor = 0.48 + ((t - 1) / 4) * 0.52; // T1: 0.48 -> T5: 1.0
+  const t = Math.max(1, Math.min(MAX_EQUIP_TIER, Number(tier) || 1));
+  // T1~T4 기본 곡선 + T5(어사 정예 +18%) / T6(왕실 신기 +38%) 상위 파밍 상한 확장
+  let tierFactor = 0.48 + ((Math.min(4, t) - 1) / 3) * 0.44;
+  if (t === 5) tierFactor = 1.18;
+  else if (t >= 6) tierFactor = 1.38;
   const rarityFactor = RARITY_SUBSTAT_SCALE[rarityKey] || 0.62;
   const scale = tierFactor * rarityFactor;
 
   const span = def.maxBase - def.minBase;
   const maxVal = def.minBase + span * scale;
-  const minVal = Math.max(def.minBase * 0.85, maxVal * 0.46);
+  const minVal = Math.max(def.minBase * 0.85, maxVal * 0.48);
   return {
     min: def.decimals === 0 ? Math.max(def.minBase, Math.floor(minVal)) : Number(Math.max(def.minBase, minVal).toFixed(1)),
     max: def.decimals === 0 ? Math.max(def.minBase + 1, Math.round(maxVal)) : Number(Math.max(def.minBase + 0.5, maxVal).toFixed(1))
@@ -212,7 +263,7 @@ export function rollSubStatsForItem(tier, rarityKey, keptLocked = []) {
 }
 
 export function getReforgeCost(tier = 1, lockedCount = 0) {
-  const t = Math.max(1, Math.min(5, Number(tier) || 1));
+  const t = Math.max(1, Math.min(MAX_EQUIP_TIER, Number(tier) || 1));
   const mult = 1 + Math.max(0, Number(lockedCount) || 0);
   return {
     stones: 4 * t * mult,
@@ -359,6 +410,7 @@ export function getEquippedGearBonuses(saveState) {
       for (const sub of item.subStats) {
         const val = Number(sub.value) || 0;
         if (sub.key === "accuracy") totals.accuracy += Math.round(val);
+        else if (sub.key === "atkSpeedPct") totals.atkSpeedMult += val / 100;
         else if (sub.key === "critRatePct") totals.critRateAdd += val / 100;
         else if (sub.key === "critDmgPct") totals.critDmgAdd += val / 100;
         else if (sub.key === "bossDmgPct") totals.bossDmgMult += val / 100;
@@ -372,6 +424,36 @@ export function getEquippedGearBonuses(saveState) {
   totals.bossDmgMult = Number(totals.bossDmgMult.toFixed(4));
   totals.goldGainMult = Number(totals.goldGainMult.toFixed(4));
   return totals;
+}
+
+/**
+ * 착용 중인 4부위 장비의 총 전투력 기여도 및 주요 스탯 요약 산출 (착용창 대시보드용)
+ */
+export function getEquippedPowerSummary(saveState) {
+  const bonuses = getEquippedGearBonuses(saveState);
+  const eq = saveState.equipment;
+  let equippedCount = 0;
+  let totalScore = 0;
+  for (const s of EQUIP_SLOT_ORDER) {
+    if (eq.equipped[s]) {
+      equippedCount += 1;
+      totalScore += computeItemScore(eq.equipped[s]);
+    }
+  }
+  const combatPowerContribution = Math.floor(
+    bonuses.atk * 4.5 +
+    bonuses.maxHp * 0.35 +
+    bonuses.accuracy * 12 +
+    bonuses.critRateAdd * 800 +
+    bonuses.critDmgAdd * 250 +
+    bonuses.atkSpeedMult * 420
+  );
+  return {
+    equippedCount,
+    totalScore,
+    combatPowerContribution,
+    bonuses
+  };
 }
 
 /**
@@ -422,13 +504,25 @@ export class EquipmentSystem {
   }
 
   /**
-   * 몬스터 처치 시 사냥터 티어(T1~T5) 및 보스 여부에 따른 장비 드랍 판정
+   * 몬스터 처치 시 사냥터 티어(T1~T6) 및 보스 여부에 따른 장비 드랍 판정
+   * - 제1장(0~14): T1~T5 드랍 / 제2장 전주·완주 감영(15~19): T5(어사 정예) & T6(왕실 암행 신기) 상위 드랍
    */
   onMonsterKilled(monster) {
     if (this.game.inDungeon) return; // 일일 엽전 금고는 엽전 집중 파밍 구역
 
     const stageIdx = this.game.state.stageIndex || 0;
-    const tier = Math.max(1, Math.min(5, stageIdx + 1));
+    let tier;
+    if (stageIdx >= 15) {
+      // 제2장 전주·완주 감영: 2-1~2-2는 T5 중심(보스 40% T6), 2-3~2-5는 T6 확률 대폭 상승
+      const ch2Step = stageIdx - 15; // 0..4
+      const t6Chance = monster.isBoss ? Math.min(0.92, 0.42 + ch2Step * 0.14) : Math.min(0.55, 0.14 + ch2Step * 0.10);
+      tier = Math.random() < t6Chance ? 6 : 5;
+    } else {
+      tier = Math.max(1, Math.min(5, Math.floor(stageIdx / 3) + 1));
+      if (stageIdx >= 4 && tier < 5 && (monster.isBoss || stageIdx >= 10)) {
+        tier = 5;
+      }
+    }
 
     if (monster.isBoss) {
       // 보스는 1~2개 확정 장비 드랍 + 높은 영웅/전설 확률
@@ -511,8 +605,9 @@ export class EquipmentSystem {
   grantRewardBoxItem({ rarityKey = "epic", tierOverride = null, autoProtect = false } = {}) {
     const st = this.game.state;
     const eq = st.equipment;
-    const baseTier = Math.max(2, Math.min(5, Math.max(st.unlockedStageIndex || 0, st.stageIndex || 0) + 1));
-    const tier = tierOverride ? Math.max(1, Math.min(5, Number(tierOverride))) : baseTier;
+    const maxStageIdx = Math.max(st.unlockedStageIndex || 0, st.stageIndex || 0);
+    const baseTier = maxStageIdx >= 15 ? 6 : Math.max(2, Math.min(5, maxStageIdx + 1));
+    const tier = tierOverride ? Math.max(1, Math.min(MAX_EQUIP_TIER, Number(tierOverride))) : baseTier;
     const safeRarity = EQUIP_RARITIES[rarityKey] ? rarityKey : "epic";
 
     const slotId = EQUIP_SLOT_ORDER[Math.floor(Math.random() * EQUIP_SLOT_ORDER.length)];
@@ -748,28 +843,101 @@ export class EquipmentSystem {
     const eq = this.game.state.equipment;
     const idx = eq.inventory.findIndex((it) => it.uid === uid);
     if (idx < 0) return false;
+    if (eq.inventory[idx].protected) {
+      this.game.ui.showToast("🛡️ 보호 잠금된 장비는 분해할 수 없습니다. 보호를 먼저 해제하세요.");
+      return false;
+    }
     const [removed] = eq.inventory.splice(idx, 1);
     const { stones, gold } = this.dismantleItemObject(removed, false);
     this.game.ui.showToast(`🔨 장비 분해: 강화석 +${stones}, 엽전 +${gold.toLocaleString()}`);
     return true;
   }
 
-  dismantleAllInventory() {
+  /**
+   * 착용 중인 슬롯 장비를 인벤토리로 해제
+   */
+  unequipSlot(slotId) {
+    const eq = this.game.state.equipment;
+    const item = eq.equipped[slotId];
+    if (!item) return false;
+    if (eq.inventory.length >= MAX_EQUIP_INVENTORY) {
+      this.game.ui.showToast(`🎒 가방(${MAX_EQUIP_INVENTORY}칸)이 가득 차서 해제할 수 없습니다.`);
+      return false;
+    }
+    eq.equipped[slotId] = null;
+    eq.inventory.unshift(item);
+    this.game.recalculateHeroStats(true);
+    this.game.saveGame();
+    this.game.ui.showToast(`🎒 ${item.name} 장착 해제 (가방으로 이동)`);
+    return true;
+  }
+
+  /**
+   * 인벤토리 장비 보호 잠금 토글 (일괄 분해 방지)
+   */
+  toggleInventoryItemProtection(uid) {
+    const eq = this.game.state.equipment;
+    const item = eq.inventory.find((it) => it.uid === uid);
+    if (!item) return false;
+    item.protected = !item.protected;
+    this.game.saveGame();
+    this.game.ui.showToast(
+      item.protected
+        ? `🛡️ [${item.name}] 보호 ON (일괄 분해 제외)`
+        : `🔓 [${item.name}] 보호 OFF`
+    );
+    return true;
+  }
+
+  /**
+   * 저등급·하위 장비 일괄 분해 (보호 잠금된 장비는 자동 제외)
+   */
+  dismantleBulkInventory(mode = "low") {
     const eq = this.game.state.equipment;
     if (eq.inventory.length === 0) return false;
+
+    const kept = [];
+    let count = 0;
     let totalStones = 0;
     let totalGold = 0;
-    const count = eq.inventory.length;
 
-    while (eq.inventory.length > 0) {
-      const it = eq.inventory.pop();
-      const res = this.dismantleItemObject(it, true);
-      totalStones += res.stones;
-      totalGold += res.gold;
+    for (const it of eq.inventory) {
+      if (it.protected) {
+        kept.push(it);
+        continue;
+      }
+      const curEq = eq.equipped[it.slot];
+      const curScore = curEq ? computeItemScore(curEq) : 0;
+      const isLow =
+        mode === "all" ||
+        it.rarity === "common" ||
+        it.rarity === "rare" ||
+        it.score <= curScore;
+
+      if (isLow) {
+        const res = this.dismantleItemObject(it, true);
+        totalStones += res.stones;
+        totalGold += res.gold;
+        count += 1;
+      } else {
+        kept.push(it);
+      }
     }
+
+    if (count === 0) {
+      this.game.ui.showToast("🔨 분해할 비보호 하위 장비가 없습니다.");
+      return false;
+    }
+
+    eq.inventory = kept;
     this.game.saveGame();
-    this.game.ui.showToast(`🔨 보유 장비 ${count}종 일괄 분해! (💎 +${totalStones} / 🪙 +${totalGold.toLocaleString()})`);
+    const label = mode === "all" ? "비보호 전체" : "저등급·하위";
+    this.game.ui.showToast(`🔨 ${label} 장비 ${count}종 일괄 분해! (💎 +${totalStones} / 🪙 +${totalGold.toLocaleString()})`);
     return true;
+  }
+
+  dismantleAllInventory() {
+    return this.dismantleBulkInventory("all");
   }
 
   /**

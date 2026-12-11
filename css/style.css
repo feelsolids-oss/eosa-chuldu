@@ -2994,6 +2994,118 @@ html, body {
   }
 }
 
+/* ===== 착용창 요약 바 · T5/T6 티어 배지 · 인벤토리 필터 바 ===== */
+.equip-power-summary {
+  background: linear-gradient(155deg, rgba(20, 32, 54, 0.94), rgba(12, 20, 34, 0.96));
+  border: 1.5px solid rgba(255, 209, 102, 0.45);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.equip-sum-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+
+.equip-sum-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  color: #cbd5e1;
+  margin-right: 8px;
+}
+
+.equip-sum-cp {
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffd166;
+}
+
+.equip-sum-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #38e4ae;
+}
+
+.equip-sum-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.equip-sum-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 228, 174, 0.12);
+  color: #a8ffdb;
+  border: 1px solid rgba(56, 228, 174, 0.3);
+}
+
+.equip-sum-pill.gold {
+  background: rgba(255, 209, 102, 0.14);
+  color: #ffd166;
+  border-color: rgba(255, 209, 102, 0.38);
+}
+
+.equip-tier-badge {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.22);
+  color: #e2e8f0;
+}
+
+.equip-tier-badge.tier-5 {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.35), rgba(56, 228, 174, 0.28));
+  color: #f0abfc;
+  border: 1px solid rgba(192, 132, 252, 0.55);
+}
+
+.equip-tier-badge.tier-6 {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.42), rgba(220, 38, 38, 0.36));
+  color: #fde047;
+  border: 1px solid rgba(255, 209, 102, 0.75);
+}
+
+.equip-unequip-btn {
+  padding: 2px 7px !important;
+  font-size: 10.5px !important;
+}
+
+.equip-inv-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.equip-inv-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.equip-inv-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
 /* 3. 좌측 상단 『📜 야행청 어명』 원터치 퀘스트 카드 */
 .royal-quest-card {
   position: absolute;

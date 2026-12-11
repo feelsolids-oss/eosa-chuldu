@@ -508,10 +508,28 @@
           </div>
         </div>
         <div class="modal-body">
-          <h3 class="section-heading">⚔️ 현재 장착 슬롯 (슬롯 +1당 부위 주스탯 +8% 증폭)</h3>
+          <div id="equip-power-summary" class="equip-power-summary"></div>
+
+          <h3 class="section-heading">⚔️ 착용창 · 4부위 장착 슬롯 (슬롯 +1당 부위 주스탯 +8% 증폭)</h3>
           <div id="equip-slots-grid" class="equip-slots-grid"></div>
 
-          <h3 class="section-heading" style="margin-top: 16px;">🎒 보유 장비 가방 (<span id="equip-inv-count">0</span> / 24)</h3>
+          <div class="equip-inv-header-row">
+            <h3 class="section-heading" style="margin: 0;">🎒 인벤토리 가방 (<span id="equip-inv-count">0</span> / 24)</h3>
+            <button id="btn-dismantle-low" class="sub-btn" style="padding: 4px 10px; font-size: 11px;">🧹 저등급·하위 일괄 분해</button>
+          </div>
+          <div class="equip-inv-filter-bar">
+            <div id="equip-tier-filters" class="filter-tabs">
+              <button class="filter-tab active" data-etier="all">전체 티어</button>
+              <button class="filter-tab" data-etier="high">T5~T6 정예·신기</button>
+              <button class="filter-tab" data-etier="low">T1~T4 하위</button>
+            </div>
+            <div id="equip-rarity-filters" class="filter-tabs">
+              <button class="filter-tab active" data-erarity="all">전체 등급</button>
+              <button class="filter-tab" data-erarity="legendary">전설</button>
+              <button class="filter-tab" data-erarity="epic">영웅</button>
+              <button class="filter-tab" data-erarity="low">희귀 이하</button>
+            </div>
+          </div>
           <div id="equip-inv-grid" class="codex-grid"></div>
         </div>
       </section>
@@ -611,10 +629,11 @@
         </div>
         <div class="modal-toolbar rg-toolbar">
           <div id="region-guide-tabs" class="filter-tabs rg-filter-tabs">
-            <button class="filter-tab active" data-rgtab="all">전체 (15)</button>
+            <button class="filter-tab active" data-rgtab="all">전체 (20)</button>
             <button class="filter-tab" data-rgtab="part1">1부 진안·마이산 (1-1~1-5)</button>
             <button class="filter-tab" data-rgtab="part2">2부 용담·계곡·고원 (2-1~2-5)</button>
             <button class="filter-tab" data-rgtab="part3">3부 읍면·최심부 (3-1~3-5)</button>
+            <button class="filter-tab" data-rgtab="ch2">제2장 전주·완주 (2-1~2-5)</button>
           </div>
         </div>
         <div class="modal-body rg-modal-body">

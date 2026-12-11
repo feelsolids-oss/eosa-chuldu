@@ -27,9 +27,11 @@ import {
   EQUIP_SLOTS,
   EQUIP_SLOT_ORDER,
   EQUIP_RARITIES,
+  EQUIP_TIER_LABELS,
   SLOT_ENHANCE_MAX,
   MAX_EQUIP_INVENTORY,
   getSlotEnhanceCost,
+  getEquippedPowerSummary,
   formatItemStatLines,
   formatSubStatEntry
 } from "./EquipmentSystem.js";
@@ -56,7 +58,9 @@ export class UiSystem {
     this.rankingTab = "personal"; // "personal" | "region" | "hopae"
     this.dungeonTab = "vault"; // "vault" | "tower"
     this.eventTab = "attendance"; // "attendance" | "mail"
-    this.regionGuideFilter = "all"; // "all" | "part1" | "part2" | "part3"
+    this.regionGuideFilter = "all"; // "all" | "part1" | "part2" | "part3" | "ch2"
+    this.equipTierFilter = "all"; // "all" | "high" | "low"
+    this.equipRarityFilter = "all"; // "all" | "legendary" | "epic" | "low"
     this.upgradeBuyMode = 1; // 1 | 10 | "max"
     this.activeModalId = null;
     this._hudCache = {};
@@ -258,7 +262,11 @@ export class UiSystem {
       chkAutoEquip: document.getElementById("chk-auto-equip"),
       chkAutoDismantle: document.getElementById("chk-auto-dismantle"),
       equipResourceBar: document.getElementById("equip-resource-bar"),
+      equipPowerSummary: document.getElementById("equip-power-summary"),
       btnDismantleAll: document.getElementById("btn-dismantle-all"),
+      btnDismantleLow: document.getElementById("btn-dismantle-low"),
+      equipTierFilters: document.getElementById("equip-tier-filters"),
+      equipRarityFilters: document.getElementById("equip-rarity-filters"),
       equipSlotsGrid: document.getElementById("equip-slots-grid"),
       equipInvCount: document.getElementById("equip-inv-count"),
       equipInvGrid: document.getElementById("equip-inv-grid"),
@@ -636,6 +644,31 @@ export class UiSystem {
     }
     if (this.el.stageLoreStrip) {
       this.el.stageLoreStrip.addEventListener("click", () => this.openModal("modal-region-guide"));
+    }
+    if (this.el.btnDismantleLow) {
+      this.el.btnDismantleLow.addEventListener("click", () => {
+        if (this.game.equipmentSystem.dismantleBulkInventory("low")) {
+          this.renderEquipModal();
+        }
+      });
+    }
+    if (this.el.equipTierFilters) {
+      this.el.equipTierFilters.querySelectorAll(".filter-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          this.equipTierFilter = tab.dataset.etier || "all";
+          this.el.equipTierFilters.querySelectorAll(".filter-tab").forEach((b) => b.classList.toggle("active", b === tab));
+          this.renderEquipModal();
+        });
+      });
+    }
+    if (this.el.equipRarityFilters) {
+      this.el.equipRarityFilters.querySelectorAll(".filter-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          this.equipRarityFilter = tab.dataset.erarity || "all";
+          this.el.equipRarityFilters.querySelectorAll(".filter-tab").forEach((b) => b.classList.toggle("active", b === tab));
+          this.renderEquipModal();
+        });
+      });
     }
     if (this.el.regionGuideTabs) {
       this.el.regionGuideTabs.querySelectorAll(".filter-tab").forEach((tab) => {
@@ -1195,11 +1228,12 @@ export class UiSystem {
       </div>
     `;
 
-    // 2. 15개 진안군 스테이지 한지 기행 카드 목록
+    // 2. 20개 진안·전주 스테이지 한지 기행 카드 목록
     const filtered = STAGES.filter((s) => {
       if (this.regionGuideFilter === "part1") return s.index >= 0 && s.index <= 4;
       if (this.regionGuideFilter === "part2") return s.index >= 5 && s.index <= 9;
       if (this.regionGuideFilter === "part3") return s.index >= 10 && s.index <= 14;
+      if (this.regionGuideFilter === "ch2") return s.index >= 15;
       return true;
     });
 
@@ -1211,7 +1245,10 @@ export class UiSystem {
       const bossName = s.boss?.name || "관문 수괴";
       const bossTitle = s.boss?.titleTag ? ` (${s.boss.titleTag})` : "";
       const prevStage = s.index > 0 ? STAGES[s.index - 1] : null;
-      const lockHint = prevStage ? `[${prevStage.id}] 수괴 토벌 시 해금` : "이전 관문 수괴 토벌 시 해금";
+      const prevCode = prevStage ? (prevStage.displayCode || prevStage.id) : "";
+      const lockHint = prevStage ? `[${prevCode}] 수괴 토벌 시 해금` : "이전 관문 수괴 토벌 시 해금";
+      const badgeCode = s.displayCode || s.id;
+      const cleanTitle = s.name.replace(/^\[제\d장\]\s*/, "").replace(/^\d+-\d+\s*/, "");
 
       html += `
         <article class="rg-stage-card ${isCurrent ? "is-current" : ""} ${!isUnlocked ? "is-locked" : ""}">
@@ -1220,8 +1257,8 @@ export class UiSystem {
               <div class="rg-card-title-col">
                 <div class="rg-card-kicker">${this.escapeHtml(s.chapterLabel || s.chapter || "")}</div>
                 <div class="rg-card-title">
-                  <span class="rg-stage-code">${this.escapeHtml(s.id)}</span>
-                  ${this.escapeHtml(s.name.replace(/^\d+-\d+\s*/, ""))}
+                  <span class="rg-stage-code">${this.escapeHtml(badgeCode)}</span>
+                  ${this.escapeHtml(cleanTitle)}
                 </div>
                 <div class="rg-card-region">📍 ${this.escapeHtml(s.regionTitle || "진안군")}</div>
               </div>
@@ -1614,6 +1651,33 @@ export class UiSystem {
     this.el.equipResourceBar.textContent =
       `💎 강화석 ${eq.enhanceStones.toLocaleString()}개 | 🪙 ${st.gold.toLocaleString()}`;
     this.el.btnDismantleAll.disabled = eq.inventory.length === 0;
+    if (this.el.btnDismantleLow) {
+      this.el.btnDismantleLow.disabled = eq.inventory.length === 0;
+    }
+
+    // 0. 착용창 총괄 전투력 및 주요 스탯 기여도 요약 바
+    if (this.el.equipPowerSummary) {
+      const sum = getEquippedPowerSummary(st);
+      const b = sum.bonuses;
+      this.el.equipPowerSummary.innerHTML = `
+        <div class="equip-sum-top">
+          <div>
+            <span class="equip-sum-kicker">⚔️ 착용 장비 총 전투력 기여</span>
+            <strong class="equip-sum-cp">+${sum.combatPowerContribution.toLocaleString()}</strong>
+          </div>
+          <span class="equip-sum-count">장착 ${sum.equippedCount} / 4 · 합산 점수 ${sum.totalScore.toLocaleString()}</span>
+        </div>
+        <div class="equip-sum-pills">
+          <span class="equip-sum-pill">공격 +${b.atk.toLocaleString()}</span>
+          <span class="equip-sum-pill">체력 +${b.maxHp.toLocaleString()}</span>
+          <span class="equip-sum-pill">명중 +${b.accuracy}</span>
+          <span class="equip-sum-pill">공속 +${(b.atkSpeedMult * 100).toFixed(1)}%</span>
+          <span class="equip-sum-pill">치확 +${(b.critRateAdd * 100).toFixed(1)}%</span>
+          <span class="equip-sum-pill">치피 +${(b.critDmgAdd * 100).toFixed(1)}%</span>
+          <span class="equip-sum-pill gold">엽전 +${(b.goldGainMult * 100).toFixed(1)}%</span>
+        </div>
+      `;
+    }
 
     // 1. 상단 4부위 장착 슬롯 카드 렌더링 (랜덤 각인 부옵션 · 줄 잠금 · 보호 잠금 · 재연마)
     this.el.equipSlotsGrid.innerHTML = "";
@@ -1665,6 +1729,12 @@ export class UiSystem {
       const protectBtnHtml = item
         ? `<button class="equip-protect-btn ${item.protected ? "on" : ""}" data-protect-slot="${slotId}" title="보호 ON 시 상위 장비 자동 교체·분해 방지">${item.protected ? "🛡️ 보호 ON" : "🔓 보호 OFF"}</button>`
         : "";
+      const unequipBtnHtml = item
+        ? `<button class="sub-btn equip-unequip-btn" data-unequip-slot="${slotId}" title="장착 해제하여 가방으로 이동">해제</button>`
+        : "";
+      const tierBadgeHtml = item
+        ? `<span class="equip-tier-badge tier-${item.tier || 1}">${EQUIP_TIER_LABELS[item.tier || 1] || `T${item.tier || 1}`}</span>`
+        : "";
 
       const reforgeBtnHtml = showReforge
         ? `<button class="sub-btn equip-reforge-btn" data-reforge-slot="${slotId}" ${reforgeCheck.ok ? "" : "disabled"}>
@@ -1677,8 +1747,10 @@ export class UiSystem {
           <div class="equip-slot-header">
             <span class="item-title">${slotDef.emoji} ${slotDef.label} <small style="color:#94a3b8">(${slotDef.subLabel})</small></span>
             <div class="equip-header-right">
+              ${tierBadgeHtml}
               <span class="slot-lv-pill">+${slotLv} (+${slotLv * 8}%)</span>
               ${protectBtnHtml}
+              ${unequipBtnHtml}
             </div>
           </div>
           <div style="margin-top:6px; font-size:13px; font-weight:800; color:${rarity ? rarity.color : "#94a3b8"};">
@@ -1721,6 +1793,15 @@ export class UiSystem {
         });
       });
 
+      const btnUnequip = card.querySelector(`[data-unequip-slot="${slotId}"]`);
+      if (btnUnequip) {
+        btnUnequip.addEventListener("click", () => {
+          if (es.unequipSlot(slotId)) {
+            this.renderEquipModal();
+          }
+        });
+      }
+
       const btnReforge = card.querySelector(`[data-reforge-slot="${slotId}"]`);
       if (btnReforge) {
         btnReforge.addEventListener("click", () => {
@@ -1738,7 +1819,16 @@ export class UiSystem {
       this.el.equipSlotsGrid.appendChild(card);
     }
 
-    // 2. 하단 보유 장비 인벤토리 렌더링 (최대 24칸, 부옵션 및 [극] 배지 표시)
+    // 2. 하단 보유 장비 인벤토리 렌더링 (티어/등급 필터 · 비교 · 장착+재연마 바로가기 · 보호 잠금)
+    const filteredInv = eq.inventory.filter((it) => {
+      if (this.equipTierFilter === "high" && (it.tier || 1) < 5) return false;
+      if (this.equipTierFilter === "low" && (it.tier || 1) >= 5) return false;
+      if (this.equipRarityFilter === "legendary" && it.rarity !== "legendary") return false;
+      if (this.equipRarityFilter === "epic" && it.rarity !== "epic") return false;
+      if (this.equipRarityFilter === "low" && (it.rarity === "legendary" || it.rarity === "epic")) return false;
+      return true;
+    });
+
     this.el.equipInvCount.textContent = `${eq.inventory.length}`;
     this.el.equipInvGrid.innerHTML = "";
 
@@ -1751,12 +1841,29 @@ export class UiSystem {
       return;
     }
 
-    for (const item of eq.inventory) {
+    if (filteredInv.length === 0) {
+      this.el.equipInvGrid.innerHTML = `
+        <div class="equip-inv-empty">
+          선택한 티어/등급 필터에 해당하는 장비가 가방에 없습니다.
+        </div>
+      `;
+      return;
+    }
+
+    for (const item of filteredInv) {
       const slotDef = EQUIP_SLOTS[item.slot];
       const rarity = EQUIP_RARITIES[item.rarity] || EQUIP_RARITIES.common;
       const curEq = eq.equipped[item.slot];
       const diff = item.score - (curEq ? curEq.score : 0);
-      const lines = formatItemStatLines(item, eq.slotLevels[item.slot] || 0);
+      const slotLv = eq.slotLevels[item.slot] || 0;
+      const lines = formatItemStatLines(item, slotLv);
+      const pKey = slotDef.primaryStat;
+      const mainMult = 1 + slotLv * 0.08;
+      const itemMainVal = Math.round((item.stats?.[pKey] || 0) * mainMult * 10) / 10;
+      const curMainVal = curEq ? Math.round((curEq.stats?.[pKey] || 0) * mainMult * 10) / 10 : 0;
+      const mainDelta = Number((itemMainVal - curMainVal).toFixed(1));
+      const tierBadge = EQUIP_TIER_LABELS[item.tier || 1] || `T${item.tier || 1}`;
+
       const subHtml = Array.isArray(item.subStats) && item.subStats.length > 0
         ? `<div class="inv-substats-wrap">${item.subStats.map((sub) => {
             const info = formatSubStatEntry(sub);
@@ -1770,27 +1877,49 @@ export class UiSystem {
       card.style.borderColor = rarity.color;
       card.innerHTML = `
         <div>
+          <div class="equip-inv-card-top">
+            <span class="equip-tier-badge tier-${item.tier || 1}">${tierBadge}</span>
+            <button class="equip-protect-btn ${item.protected ? "on" : ""}" data-inv-prot="${item.uid}" title="보호 ON 시 일괄 분해 제외">${item.protected ? "🛡️" : "🔓"}</button>
+          </div>
           <div class="item-title" style="color:${rarity.color}">
             ${slotDef.emoji} [${rarity.name}] ${item.name}
           </div>
           <div class="item-desc" style="color:${diff > 0 ? "#38E4AE" : "#94A3B8"}; font-weight:700;">
-            점수 ${item.score} (${diff >= 0 ? `▲ +${diff}` : `▼ ${diff}`})
+            점수 ${item.score} (${diff >= 0 ? `▲ +${diff}` : `▼ ${diff}`}) · ${slotDef.primaryLabel} ${mainDelta >= 0 ? `+${mainDelta}` : mainDelta}
           </div>
           <div style="margin-top:5px; font-size:11px; line-height:1.4;">
             ${lines.map((l) => `<div>${l.text}</div>`).join("")}
           </div>
           ${subHtml}
         </div>
-        <div class="guardian-btn-row">
+        <div class="guardian-btn-row" style="flex-wrap:wrap; gap:5px;">
           <button class="gold-btn small" data-eq-uid="${item.uid}">장착</button>
-          <button class="sub-btn" style="padding:5px 8px; font-size:11px;" data-dis-uid="${item.uid}">분해</button>
+          ${item.rarity !== "common" ? `<button class="sub-btn" style="padding:5px 7px; font-size:11px;" data-eq-reforge-uid="${item.uid}" title="장착 후 즉시 각인 재연마 실행">🔨 장착·연마</button>` : ""}
+          <button class="sub-btn" style="padding:5px 8px; font-size:11px;" data-dis-uid="${item.uid}" ${item.protected ? "disabled" : ""}>분해</button>
         </div>
       `;
 
+      card.querySelector(`[data-inv-prot="${item.uid}"]`).addEventListener("click", () => {
+        es.toggleInventoryItemProtection(item.uid);
+        this.renderEquipModal();
+      });
       card.querySelector(`[data-eq-uid="${item.uid}"]`).addEventListener("click", () => {
         es.equipFromInventory(item.uid);
         this.renderEquipModal();
       });
+      const btnEqReforge = card.querySelector(`[data-eq-reforge-uid="${item.uid}"]`);
+      if (btnEqReforge) {
+        btnEqReforge.addEventListener("click", () => {
+          const targetSlot = item.slot;
+          if (es.equipFromInventory(item.uid)) {
+            this._reforgeFlashSlot = targetSlot;
+            this.renderEquipModal();
+            if (this.el.equipSlotsGrid) {
+              this.el.equipSlotsGrid.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+          }
+        });
+      }
       card.querySelector(`[data-dis-uid="${item.uid}"]`).addEventListener("click", () => {
         es.dismantleFromInventory(item.uid);
         this.renderEquipModal();
