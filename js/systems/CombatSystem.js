@@ -121,6 +121,8 @@ export class CombatSystem {
 
       // 마패 단계가 높을수록 포박 줄 연결 밀도 상승 (최대 3~6줄/타깃, 전체 과밀 방지)
       const hasRope = Boolean(target) && (i < targets.length * (1 + Math.min(4, tier)));
+      const aimX = target ? target.x : hero.x;
+      const aimY = target ? target.y : hero.y;
 
       this.arrestSoldiers.push({
         x: startX,
@@ -129,10 +131,13 @@ export class CombatSystem {
         startY,
         goalX,
         goalY,
+        aimX,
+        aimY,
         target,
         hasRope,
-        facingRight: goalX > startX,
-        prop: i % 2 === 0 ? 0 : 1, // 0: 횃불, 1: 장창
+        facingRight: aimX >= goalX,
+        prop: (i % 20) < 13 ? 1 : 0, // 65% 창병(1), 35% 횃불병(0)
+        isCyanSpear: tier >= 3 && (i % 3 === 0),
         delay,
         rushDur: 0.24 + Math.random() * 0.08,
         age: 0,
@@ -1131,70 +1136,130 @@ export class CombatSystem {
       ctx.restore();
     }
 
-    // 4.5. 어사출두 야행청 병졸 대규모 포위 (30~110명 60FPS 초경량 배치 렌더링: shadowBlur/그라디언트 완전 제거)
+    // 4.5. 어사출두 야행청 병졸 대규모 포위 (30~110명 60FPS 초경량 선명화: 창병 65% · 횃불병 35% · 갓 림 하이라이트)
     if (!this.suppressVfx && this.arrestSoldiers.length > 0) {
       ctx.save();
 
       // 1패스: 붉은 포승줄 연결선 일괄 드로잉
-      ctx.strokeStyle = "rgba(255, 77, 109, 0.78)";
-      ctx.lineWidth = 1.9;
+      ctx.strokeStyle = "rgba(255, 77, 109, 0.84)";
+      ctx.lineWidth = 2.1;
       ctx.beginPath();
       for (let i = 0; i < this.arrestSoldiers.length; i++) {
         const s = this.arrestSoldiers[i];
         const activeAge = s.age - (s.delay || 0);
-        if (activeAge < s.rushDur * 0.55 || !s.hasRope || !s.target || s.target.dead) continue;
+        if (activeAge < s.rushDur * 0.5 || !s.hasRope || !s.target || s.target.dead) continue;
         ctx.moveTo(s.x, s.y - 14);
         ctx.lineTo(s.target.x, s.target.y - 16);
       }
       ctx.stroke();
 
-      // 2패스: 병졸 개체 초경량 도형 렌더링 (shadowBlur 미사용)
+      // 2패스: 병졸 개체 초경량 선명 도형 렌더링 (shadowBlur / createRadialGradient 완전 미사용)
       for (let i = 0; i < this.arrestSoldiers.length; i++) {
         const s = this.arrestSoldiers[i];
         const activeAge = s.age - (s.delay || 0);
         if (activeAge <= 0) continue;
 
         const fadeOut = s.age > s.maxLife - 0.35 ? Math.max(0, (s.maxLife - s.age) / 0.35) : 1;
-        const rushBob = activeAge <= s.rushDur ? Math.abs(Math.sin(activeAge * 36)) * 4.5 : 0;
+        const isRushing = activeAge <= s.rushDur;
+        const rushBob = isRushing ? Math.abs(Math.sin(activeAge * 36)) * 4.5 : 0;
         const bx = s.x;
         const by = s.y - rushBob;
-        const dir = s.facingRight ? 1 : -1;
 
-        ctx.globalAlpha = fadeOut * 0.9;
+        // 포박 대상(또는 전장 중심)을 향하는 안쪽 포위 각도 계산
+        const tx = s.target && !s.target.dead ? s.target.x : s.aimX;
+        const ty = s.target && !s.target.dead ? (s.target.y - 14) : s.aimY;
+        const aimAngle = Math.atan2(ty - (by - 14), tx - bx);
+        const dir = Math.cos(aimAngle) >= 0 ? 1 : -1;
 
-        // 발밑 그림자 (단순 타원 대신 경량 fillRect)
-        ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+        ctx.globalAlpha = fadeOut * 0.94;
+
+        // 발밑 그림자
+        ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
         ctx.fillRect(bx - 8, s.y + 1, 16, 4);
 
-        // 감청 포졸복 몸통 & 주홍 띠
+        // 감청 포졸복 몸통 + 회백/황금 림 하이라이트 (겹쳐도 실루엣 분리)
         ctx.fillStyle = "#1B263B";
         ctx.fillRect(bx - 6, by - 20, 12, 18);
+        ctx.strokeStyle = "rgba(226, 232, 240, 0.48)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx - 6, by - 20, 12, 18);
+        // 주홍 어사청 허리띠
         ctx.fillStyle = "#D94E34";
-        ctx.fillRect(bx - 6, by - 11, 12, 2.5);
+        ctx.fillRect(bx - 6, by - 11, 12, 2.6);
 
-        // 얼굴 & 전립(포졸 모자)
+        // 얼굴 & 전립(갓/투구) + 황금 테두리 림
         ctx.fillStyle = "#E2C2A2";
         ctx.fillRect(bx - 3.5, by - 26, 7, 6);
         ctx.fillStyle = "#0F172A";
-        ctx.fillRect(bx - 8, by - 28, 16, 2.5);
-        ctx.fillRect(bx - 4, by - 32, 8, 4.5);
+        ctx.fillRect(bx - 9, by - 28.5, 18, 2.8);
+        ctx.fillRect(bx - 4.5, by - 33, 9, 5);
+        ctx.fillStyle = "rgba(255, 209, 102, 0.72)";
+        ctx.fillRect(bx - 9, by - 29, 18, 1);
 
-        if (s.prop === 0) {
-          // 횃불 (막대 + 주황/황금 불꽃 점)
-          ctx.fillStyle = "#92400E";
-          ctx.fillRect(bx + dir * 6, by - 28, 2.2, 14);
-          ctx.fillStyle = "#FF9F1C";
-          ctx.fillRect(bx + dir * 5, by - 33, 5, 5);
-          ctx.fillStyle = "#FFD166";
-          ctx.fillRect(bx + dir * 6, by - 32, 3, 3);
-        } else {
-          // 장창 (단순 대각선)
-          ctx.strokeStyle = "#CBD5E1";
-          ctx.lineWidth = 1.6;
+        if (s.prop === 1) {
+          // 창병(65%): 안쪽 적을 향해 겨누는 길고 곧은 창대 + 은백색/청염 삼각 창날
+          const handX = bx + dir * 3;
+          const handY = by - 14;
+          const cosA = Math.cos(aimAngle);
+          const sinA = Math.sin(aimAngle);
+          const backX = handX - cosA * 10;
+          const backY = handY - sinA * 10;
+          const tipBaseX = handX + cosA * 26;
+          const tipBaseY = handY + sinA * 26;
+          const tipX = handX + cosA * 36;
+          const tipY = handY + sinA * 36;
+          const perpX = -sinA * 3.6;
+          const perpY = cosA * 3.6;
+
+          ctx.strokeStyle = "#B08968";
+          ctx.lineWidth = 2.0;
           ctx.beginPath();
-          ctx.moveTo(bx + dir * 4, by - 4);
-          ctx.lineTo(bx + dir * 11, by - 36);
+          ctx.moveTo(backX, backY);
+          ctx.lineTo(tipBaseX, tipBaseY);
           ctx.stroke();
+
+          // 선명한 삼각 창날 (은백색 #F8FAFC / 청염 #38E4AE)
+          ctx.fillStyle = s.isCyanSpear ? "#38E4AE" : "#F8FAFC";
+          ctx.beginPath();
+          ctx.moveTo(tipX, tipY);
+          ctx.lineTo(tipBaseX + perpX, tipBaseY + perpY);
+          ctx.lineTo(tipBaseX - perpX, tipBaseY - perpY);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          // 횃불병(35%): 치켜든 횃불 막대 + 선명한 주홍 불꽃(#FF6B35) & 황금 불심(#FFD166)
+          const tiltX = dir * 6;
+          const topX = bx + dir * 10;
+          const topY = by - 34;
+
+          ctx.strokeStyle = "#92400E";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(bx + tiltX * 0.6, by - 13);
+          ctx.lineTo(topX, topY);
+          ctx.stroke();
+
+          // 외곽 은은한 불빛 링 (그라디언트 없는 초경량 원)
+          const flicker = ((i + Math.floor(s.age * 16)) % 2 === 0) ? 1 : 0.85;
+          ctx.fillStyle = "rgba(255, 107, 53, 0.28)";
+          ctx.beginPath();
+          ctx.arc(topX, topY - 4, 9.5 * flicker, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 주홍빛 불꽃 방울 (#FF6B35)
+          ctx.fillStyle = "#FF6B35";
+          ctx.beginPath();
+          ctx.moveTo(topX, topY - 12 * flicker);
+          ctx.lineTo(topX + 4.8, topY - 3);
+          ctx.arc(topX, topY - 3, 4.8, 0, Math.PI, false);
+          ctx.closePath();
+          ctx.fill();
+
+          // 밝은 황금 불심 (#FFD166)
+          ctx.fillStyle = "#FFD166";
+          ctx.beginPath();
+          ctx.arc(topX, topY - 3.5, 2.7 * flicker, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
       ctx.restore();
