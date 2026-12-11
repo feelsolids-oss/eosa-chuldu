@@ -2509,6 +2509,39 @@ html, body {
   display: block;
 }
 
+/* 2-B. 보스 등장 시네마틱 컷인 (상·하단 레터박스 + 중앙 기세 띠) */
+.cinema-boss-entrance {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 454;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cinema-letterbox-bar {
+  width: 100%;
+  height: clamp(22px, 4.5vh, 44px);
+  background: linear-gradient(180deg, rgba(4, 6, 12, 0.92), rgba(4, 6, 12, 0.55));
+}
+
+.cinema-letterbox-bar.bottom {
+  background: linear-gradient(0deg, rgba(4, 6, 12, 0.92), rgba(4, 6, 12, 0.55));
+}
+
+.cinema-boss-entrance-band {
+  width: min(960px, 98vw);
+  filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.88));
+}
+
+.cinema-boss-entrance-band canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 /* 3. 좌측 상단 『📜 야행청 어명』 원터치 퀘스트 카드 */
 .royal-quest-card {
   position: absolute;

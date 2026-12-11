@@ -78,8 +78,9 @@ export class Monster {
     this.foxClonesSummoned = false;
     this.sattoGuardsSummoned = false;
 
-    // 보스 제한시간 (여유 있게 55초 부여)
+    // 보스 제한시간 (여유 있게 55초 부여) & 등장 직후 위압 기운 응축 연출 타이머
     this.bossLifeTimer = isBoss ? 55.0 : 0;
+    this.entranceAuraTimer = isBoss ? 1.15 : 0;
 
     // 도주형 미믹 방향 전환 보조 시드
     this.fleeJitterAngle = (Math.random() - 0.5) * 0.8;
@@ -156,6 +157,7 @@ export class Monster {
     if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
     if (this.hitReactTimer > 0) this.hitReactTimer = Math.max(0, this.hitReactTimer - dt);
     if (this.bossCastTimer > 0) this.bossCastTimer = Math.max(0, this.bossCastTimer - dt);
+    if (this.entranceAuraTimer > 0) this.entranceAuraTimer = Math.max(0, this.entranceAuraTimer - dt);
     if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     if (this.calloutTimer > 0) this.calloutTimer = Math.max(0, this.calloutTimer - dt);
     if (this.vulnerableTimer > 0) this.vulnerableTimer = Math.max(0, this.vulnerableTimer - dt);
@@ -378,7 +380,10 @@ export class Monster {
         const dealt = hero.takeDamage(this.atk * 1.6);
         if (dealt > 0) {
           combatSystem.spawnFloatingText(hero.x, hero.y - 56, `들배지기! -${dealt}`, "#FF595E", 16, true);
-          combatSystem.addCameraShake(7, 0.2);
+          combatSystem.addCameraShake(8.5, 0.24, { dirX: this.chargeDirX, dirY: this.chargeDirY });
+          if (typeof combatSystem.callbacks?.onBossImpact === "function") {
+            combatSystem.callbacks.onBossImpact("heavy");
+          }
         }
       }
 
@@ -595,6 +600,39 @@ export class Monster {
       );
       ctx.fill();
       ctx.stroke();
+
+      // 보스 등장 직후 1.15초간 지면 살기 응축 파동 & 상승 기운 연출
+      if (this.entranceAuraTimer > 0) {
+        const ep = 1 - this.entranceAuraTimer / 1.15;
+        const fade = Math.max(0, 1 - ep);
+        ctx.strokeStyle = `rgba(255, 77, 109, ${(fade * 0.92).toFixed(2)})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(
+          this.x,
+          this.y + 4,
+          this.radius * (2.6 - ep * 1.4),
+          this.radius * (1.2 - ep * 0.65),
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(255, 209, 102, ${(fade * 0.85).toFixed(2)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(
+          this.x,
+          this.y + 4,
+          this.radius * (0.9 + ep * 1.9),
+          this.radius * (0.42 + ep * 0.85),
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+      }
     }
 
     ctx.fillStyle = "rgba(0, 0, 0, 0.46)";

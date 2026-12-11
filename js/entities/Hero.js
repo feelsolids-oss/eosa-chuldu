@@ -481,6 +481,7 @@ export class Hero {
         dmgMult: stepCfg.dmgMult,
         knockback: stepCfg.knockback,
         isSkill: false,
+        step: stepCfg.step,
         hitColor
       });
       // 영웅 무기 타격 시 보랏빛 요기 스파크 추가
@@ -524,6 +525,7 @@ export class Hero {
 
     if (this.audioSystem) {
       if (skillId === "thunder") this.audioSystem.playThunder();
+      else if (skillId === "crescent") this.audioSystem.playCrescent();
       else this.audioSystem.playTalisman();
     }
 

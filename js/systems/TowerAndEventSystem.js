@@ -378,8 +378,15 @@ export class TowerAndEventSystem {
     this.game.monsters.push(boss);
 
     this.game.combat.spawnShockwave(bx, by, 195, "#FFD166", 0.45);
-    this.game.combat.addCameraShake(8, 0.28);
-    if (this.game.audioSystem) this.game.audioSystem.playChuldu();
+    this.game.combat.addCameraShake(10.0, 0.32, { dirX: 0, dirY: 1 });
+    if (this.game.battleCinema) {
+      this.game.battleCinema.triggerBossEntrance(boss, {
+        isTower: true,
+        floor: this.currentFloor
+      });
+    } else if (this.game.audioSystem) {
+      this.game.audioSystem.playBossEntrance();
+    }
     if (this.game.ui) {
       this.game.ui.showToast(`👹 층주 수괴 [${boss.name}] 강림!`);
     }

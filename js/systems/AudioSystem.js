@@ -53,6 +53,8 @@ export class AudioSystem {
     this.intenseMode = false; // 보스전 또는 일일 던전 시 true
     this.lastPlayed = new Map();
     this.lootPitchIdx = 0;
+    this.activeVoices = 0;
+    this.maxConcurrentVoices = 14;
 
     // BGM 시퀀서 상태
     this.seqStep = 0;
@@ -249,20 +251,29 @@ export class AudioSystem {
     this.intenseMode = Boolean(isIntense);
   }
 
-  canPlaySfx(key, throttleMs = 45) {
+  canPlaySfx(key, throttleMs = 45, priority = false) {
     if (!this.sfxOn) return false;
     if (!this.ctx || this.ctx.state !== "running") return false;
+    if (!priority && this.activeVoices >= this.maxConcurrentVoices) return false;
     const now = performance.now();
     const prev = this.lastPlayed.get(key) || 0;
     if (now - prev < throttleMs) return false;
     this.lastPlayed.set(key, now);
+    this.claimVoice(0.24);
     return true;
   }
 
-  // ===== 프로시저럴 효과음(SFX) 7종 =====
+  claimVoice(durationSec = 0.24) {
+    this.activeVoices += 1;
+    setTimeout(() => {
+      this.activeVoices = Math.max(0, this.activeVoices - 1);
+    }, Math.max(80, Math.round(durationSec * 1000)));
+  }
+
+  // ===== 프로시저럴 효과음(SFX) 고도화 =====
 
   /**
-   * 1. 평타 1·2·3타 청염검 바람 베기음 (3타째는 더 깊고 선명한 피치)
+   * 1. 평타 1·2·3타 청염검 바람 베기음 (1~2타: 날카로운 베기 / 3타: 저음 바디 펀치가 섞인 묵직한 마무리)
    */
   playSlash(step = 1) {
     if (!this.canPlaySfx("slash", 45)) return;
@@ -275,39 +286,97 @@ export class AudioSystem {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = "bandpass";
-    filter.Q.value = isThird ? 2.8 : 2.1;
-    filter.frequency.setValueAtTime(isThird ? 1550 : 1200 + step * 140, t);
-    filter.frequency.exponentialRampToValueAtTime(isThird ? 380 : 480, t + (isThird ? 0.16 : 0.11));
+    filter.Q.value = isThird ? 2.6 : 2.2;
+    filter.frequency.setValueAtTime(isThird ? 1620 : 1240 + step * 160, t);
+    filter.frequency.exponentialRampToValueAtTime(isThird ? 320 : 480, t + (isThird ? 0.17 : 0.10));
 
     const nGain = this.ctx.createGain();
     nGain.gain.setValueAtTime(0.001, t);
-    nGain.gain.linearRampToValueAtTime(isThird ? 0.34 : 0.24, t + 0.015);
-    nGain.gain.exponentialRampToValueAtTime(0.001, t + (isThird ? 0.17 : 0.12));
+    nGain.gain.linearRampToValueAtTime(isThird ? 0.36 : 0.23, t + 0.012);
+    nGain.gain.exponentialRampToValueAtTime(0.001, t + (isThird ? 0.18 : 0.11));
 
     noise.connect(filter);
     filter.connect(nGain);
     nGain.connect(this.sfxGain);
     noise.start(t);
-    noise.stop(t + 0.19);
+    noise.stop(t + 0.20);
 
     // 청염 검기 배음
     const osc = this.ctx.createOscillator();
     osc.type = isThird ? "sawtooth" : "triangle";
-    osc.frequency.setValueAtTime(isThird ? 440 : 520 + step * 50, t);
-    osc.frequency.exponentialRampToValueAtTime(isThird ? 165 : 220, t + (isThird ? 0.15 : 0.10));
+    osc.frequency.setValueAtTime(isThird ? 420 : 540 + step * 55, t);
+    osc.frequency.exponentialRampToValueAtTime(isThird ? 145 : 225, t + (isThird ? 0.16 : 0.095));
 
     const oGain = this.ctx.createGain();
-    oGain.gain.setValueAtTime(isThird ? 0.18 : 0.11, t);
-    oGain.gain.exponentialRampToValueAtTime(0.001, t + (isThird ? 0.16 : 0.10));
+    oGain.gain.setValueAtTime(isThird ? 0.20 : 0.11, t);
+    oGain.gain.exponentialRampToValueAtTime(0.001, t + (isThird ? 0.17 : 0.10));
 
     osc.connect(oGain);
     oGain.connect(this.sfxGain);
     osc.start(t);
-    osc.stop(t + 0.17);
+    osc.stop(t + 0.18);
+
+    // 3타 마무리: 묵직한 저음 바디(Sub Thump) 레이어 추가
+    if (isThird) {
+      const sub = this.ctx.createOscillator();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(142, t);
+      sub.frequency.exponentialRampToValueAtTime(44, t + 0.16);
+
+      const sGain = this.ctx.createGain();
+      sGain.gain.setValueAtTime(0.32, t);
+      sGain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+
+      sub.connect(sGain);
+      sGain.connect(this.sfxGain);
+      sub.start(t);
+      sub.stop(t + 0.18);
+    }
   }
 
   /**
-   * 2. 오방 부적 사출 및 반월참 도술 발동음
+   * 1-B. 청염 반월참 전용 광역 검기 파동음 (묵직한 저음 폭발 + 넓은 바람 궤적)
+   */
+  playCrescent() {
+    if (!this.canPlaySfx("crescent", 80, true)) return;
+    const t = this.ctx.currentTime;
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.Q.value = 1.9;
+    filter.frequency.setValueAtTime(1750, t);
+    filter.frequency.exponentialRampToValueAtTime(240, t + 0.28);
+
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.001, t);
+    nGain.gain.linearRampToValueAtTime(0.38, t + 0.02);
+    nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.30);
+
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(this.sfxGain);
+    noise.start(t);
+    noise.stop(t + 0.32);
+
+    const sub = this.ctx.createOscillator();
+    sub.type = "triangle";
+    sub.frequency.setValueAtTime(165, t);
+    sub.frequency.exponentialRampToValueAtTime(46, t + 0.24);
+
+    const sGain = this.ctx.createGain();
+    sGain.gain.setValueAtTime(0.34, t);
+    sGain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+
+    sub.connect(sGain);
+    sGain.connect(this.sfxGain);
+    sub.start(t);
+    sub.stop(t + 0.28);
+  }
+
+  /**
+   * 2. 오방 부적 사출 도술 발동음
    */
   playTalisman() {
     if (!this.canPlaySfx("talisman", 45)) return;
@@ -332,7 +401,7 @@ export class AudioSystem {
    * 3. 천벌 사인뢰 낙뢰 타격음 (묵직한 저음 럼블 + 크랙)
    */
   playThunder() {
-    if (!this.canPlaySfx("thunder", 45)) return;
+    if (!this.canPlaySfx("thunder", 55, true)) return;
     const t = this.ctx.currentTime;
 
     // 고역 낙뢰 파열음
@@ -360,7 +429,7 @@ export class AudioSystem {
     sub.frequency.exponentialRampToValueAtTime(36, t + 0.38);
 
     const sGain = this.ctx.createGain();
-    sGain.gain.setValueAtTime(0.38, t);
+    sGain.gain.setValueAtTime(0.40, t);
     sGain.gain.exponentialRampToValueAtTime(0.001, t + 0.40);
 
     sub.connect(sGain);
@@ -370,10 +439,10 @@ export class AudioSystem {
   }
 
   /**
-   * 4. 치명타 적중 시 쾌감 있는 금속성 임팩트음
+   * 4. 치명타 적중 시 쾌감 있는 금속성 임팩트음 + 저음 펀치 바디
    */
   playCrit() {
-    if (!this.canPlaySfx("crit", 45)) return;
+    if (!this.canPlaySfx("crit", 55)) return;
     const t = this.ctx.currentTime;
 
     const osc1 = this.ctx.createOscillator();
@@ -396,6 +465,159 @@ export class AudioSystem {
     osc2.start(t);
     osc1.stop(t + 0.11);
     osc2.stop(t + 0.11);
+
+    // 치명타 저음 타격 바디(Punch)
+    const punch = this.ctx.createOscillator();
+    punch.type = "sine";
+    punch.frequency.setValueAtTime(155, t);
+    punch.frequency.exponentialRampToValueAtTime(48, t + 0.12);
+
+    const pGain = this.ctx.createGain();
+    pGain.gain.setValueAtTime(0.30, t);
+    pGain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+
+    punch.connect(pGain);
+    pGain.connect(this.sfxGain);
+    punch.start(t);
+    punch.stop(t + 0.14);
+  }
+
+  /**
+   * 4-B. 보스 등장 경고 대고 & 저음 징 울림
+   */
+  playBossEntrance() {
+    if (!this.canPlaySfx("bossEntrance", 400, true)) return;
+    const t = this.ctx.currentTime;
+
+    // 묵직한 심연 대고 1타
+    const drum = this.ctx.createOscillator();
+    drum.type = "sine";
+    drum.frequency.setValueAtTime(84, t);
+    drum.frequency.exponentialRampToValueAtTime(28, t + 0.55);
+
+    const dGain = this.ctx.createGain();
+    dGain.gain.setValueAtTime(0.56, t);
+    dGain.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
+
+    drum.connect(dGain);
+    dGain.connect(this.sfxGain);
+    drum.start(t);
+    drum.stop(t + 0.62);
+
+    // 불길한 저역 금속 배음 (경고 징)
+    const freqs = [130.81, 185.0, 277.18];
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = idx === 0 ? "sawtooth" : "triangle";
+      osc.frequency.setValueAtTime(f, t + 0.04);
+      osc.frequency.linearRampToValueAtTime(f * 0.96, t + 0.85);
+
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(620, t + 0.04);
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, t + 0.04);
+      g.gain.linearRampToValueAtTime(0.16 / (idx + 1), t + 0.10);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.88);
+
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(t + 0.04);
+      osc.stop(t + 0.92);
+    });
+  }
+
+  /**
+   * 4-C. 보스 광역 낙하·돌진 충격음 (관인 낙하 / 천지 돌탑 / 들배지기)
+   */
+  playBossImpact(kind = "heavy") {
+    if (!this.canPlaySfx("bossImpact", 90, true)) return;
+    const t = this.ctx.currentTime;
+    const isHeavy = kind !== "light";
+
+    const sub = this.ctx.createOscillator();
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(isHeavy ? 112 : 138, t);
+    sub.frequency.exponentialRampToValueAtTime(28, t + (isHeavy ? 0.34 : 0.20));
+
+    const sGain = this.ctx.createGain();
+    sGain.gain.setValueAtTime(isHeavy ? 0.48 : 0.30, t);
+    sGain.gain.exponentialRampToValueAtTime(0.001, t + (isHeavy ? 0.36 : 0.22));
+
+    sub.connect(sGain);
+    sGain.connect(this.sfxGain);
+    sub.start(t);
+    sub.stop(t + 0.38);
+
+    // 지면 파열/암석 크랙 노이즈
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(isHeavy ? 920 : 1200, t);
+    lp.frequency.exponentialRampToValueAtTime(160, t + 0.24);
+
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(isHeavy ? 0.32 : 0.20, t);
+    nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+
+    noise.connect(lp);
+    lp.connect(nGain);
+    nGain.connect(this.sfxGain);
+    noise.start(t);
+    noise.stop(t + 0.28);
+  }
+
+  /**
+   * 4-D. 수호령(힙망·효비) 보조기 및 합동기 고유 효과음
+   */
+  playGuardianSkill(guardianId = "guardian_hipmang") {
+    if (!this.canPlaySfx("guardian", 110)) return;
+    const t = this.ctx.currentTime;
+    const isHyobi = guardianId === "guardian_hyobi";
+
+    if (isHyobi) {
+      // 효비: 황금 번개 발톱 할퀴기 + 호랑이 포효 저음
+      const roar = this.ctx.createOscillator();
+      roar.type = "sawtooth";
+      roar.frequency.setValueAtTime(190, t);
+      roar.frequency.exponentialRampToValueAtTime(62, t + 0.24);
+
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(680, t);
+
+      const rGain = this.ctx.createGain();
+      rGain.gain.setValueAtTime(0.24, t);
+      rGain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+
+      roar.connect(lp);
+      lp.connect(rGain);
+      rGain.connect(this.sfxGain);
+      roar.start(t);
+      roar.stop(t + 0.28);
+    } else {
+      // 힙망: 청염 불꽃 질주 바람 + 발굽 충격
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.Q.value = 2.4;
+      bp.frequency.setValueAtTime(980, t);
+      bp.frequency.exponentialRampToValueAtTime(340, t + 0.22);
+
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(0.26, t);
+      nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(this.sfxGain);
+      noise.start(t);
+      noise.stop(t + 0.25);
+    }
   }
 
   /**
@@ -449,10 +671,10 @@ export class AudioSystem {
   }
 
   /**
-   * 7. 암행어사 출두야! 발동 시 전통 대고(큰북) 2연타 울림 + 황금 징(Gong) 여운
+   * 7. 암행어사 출두야! 발동 시 전통 대고(큰북) 2연타 울림 + 황금 징(Gong) 여운 + 병졸 집결·포박 결박음
    */
   playChuldu() {
-    if (!this.canPlaySfx("chuldu", 200)) return;
+    if (!this.canPlaySfx("chuldu", 250, true)) return;
     const t = this.ctx.currentTime;
 
     // 전통 대고(큰북) 2연타 (쿵- 쿵!)
@@ -460,17 +682,17 @@ export class AudioSystem {
       const st = t + offset;
       const drum = this.ctx.createOscillator();
       drum.type = "sine";
-      drum.frequency.setValueAtTime(idx === 1 ? 102 : 90, st);
-      drum.frequency.exponentialRampToValueAtTime(38, st + 0.34);
+      drum.frequency.setValueAtTime(idx === 1 ? 106 : 92, st);
+      drum.frequency.exponentialRampToValueAtTime(34, st + 0.36);
 
       const dGain = this.ctx.createGain();
-      dGain.gain.setValueAtTime(idx === 1 ? 0.52 : 0.40, st);
-      dGain.gain.exponentialRampToValueAtTime(0.001, st + 0.38);
+      dGain.gain.setValueAtTime(idx === 1 ? 0.56 : 0.44, st);
+      dGain.gain.exponentialRampToValueAtTime(0.001, st + 0.40);
 
       drum.connect(dGain);
       dGain.connect(this.sfxGain);
       drum.start(st);
-      drum.stop(st + 0.40);
+      drum.stop(st + 0.42);
     });
 
     // 황금 징(Gong) 웅장한 금속 배음 여운
@@ -492,6 +714,28 @@ export class AudioSystem {
       gGain.connect(this.sfxGain);
       osc.start(gongStart);
       osc.stop(gongStart + 1.6);
+    });
+
+    // 병졸 집결 & 붉은 포승줄 결박 스냅음 (타닥-탁!)
+    [0.24, 0.33].forEach((offset, idx) => {
+      const st = t + offset;
+      const snap = this.ctx.createBufferSource();
+      snap.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.Q.value = 3.2;
+      bp.frequency.setValueAtTime(idx === 0 ? 1400 : 1950, st);
+      bp.frequency.exponentialRampToValueAtTime(520, st + 0.08);
+
+      const sGain = this.ctx.createGain();
+      sGain.gain.setValueAtTime(idx === 0 ? 0.22 : 0.28, st);
+      sGain.gain.exponentialRampToValueAtTime(0.001, st + 0.09);
+
+      snap.connect(bp);
+      bp.connect(sGain);
+      sGain.connect(this.sfxGain);
+      snap.start(st);
+      snap.stop(st + 0.10);
     });
   }
 

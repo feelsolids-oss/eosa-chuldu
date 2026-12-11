@@ -13,9 +13,13 @@ export class CombatSystem {
     this.hitstopTimer = 0;
     this.hitstopCooldown = 0;
 
-    // 카메라 마이크로 쉐이크
+    // 카메라 감쇠·방향성 쉐이크 (연속 타격 누적 상한 클램핑 적용)
     this.shakeIntensity = 0;
     this.shakeTimer = 0;
+    this.shakeMaxDuration = 0.16;
+    this.shakeDirX = 0;
+    this.shakeDirY = 0;
+    this.shakePhase = 0;
     this.shakeOffsetX = 0;
     this.shakeOffsetY = 0;
 
@@ -483,6 +487,7 @@ export class CombatSystem {
       true
     );
     this.spawnShockwave(hero.x, hero.y, 290, "#FF4D6D", 0.38);
+    this.addCameraShake(10.5, 0.32, { dirX: 0, dirY: 1 });
     return targets;
   }
 
@@ -562,13 +567,17 @@ export class CombatSystem {
       isCrit || wasVulnerable
     );
 
-    // 35ms 히트스톱 & 카메라 마이크로 쉐이크
-    if ((isCrit || opts.isSkill || monster.dead) && this.hitstopCooldown <= 0) {
+    // 35ms 히트스톱 & 강도별·방향성 감쇠 카메라 쉐이크
+    const dirX = dx / dist;
+    const dirY = dy / dist;
+    const isHeavyBlow = Boolean(isCrit || opts.isSkill || opts.step === 3 || monster.dead);
+    if (isHeavyBlow && this.hitstopCooldown <= 0) {
       this.hitstopTimer = 0.035;
       this.hitstopCooldown = 0.22;
-      this.addCameraShake(isCrit ? 4.2 : 2.8, 0.11);
+      const shakePower = isCrit ? 5.2 : (opts.isSkill ? 4.8 : (opts.step === 3 ? 4.4 : 3.2));
+      this.addCameraShake(shakePower, isCrit || opts.isSkill ? 0.14 : 0.11, { dirX, dirY });
     } else {
-      this.addCameraShake(1.6, 0.07);
+      this.addCameraShake(opts.step === 3 ? 3.2 : 1.7, 0.075, { dirX, dirY });
     }
 
     if (monster.dead) {
@@ -754,9 +763,26 @@ export class CombatSystem {
     });
   }
 
-  addCameraShake(intensity, duration = 0.12) {
-    this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
-    this.shakeTimer = Math.max(this.shakeTimer, duration);
+  /**
+   * 강도별·방향성 감쇠 화면 흔들림 (절전 모드 suppressVfx 시 생략, 최대 진폭 12.5px 상한 클램핑)
+   */
+  addCameraShake(intensity, duration = 0.12, opts = {}) {
+    if (this.suppressVfx) return;
+    const MAX_SHAKE = 12.5;
+    const clamped = Math.min(MAX_SHAKE, Math.max(0.5, Number(intensity) || 0));
+    if (clamped >= this.shakeIntensity * 0.85) {
+      this.shakeIntensity = Math.min(MAX_SHAKE, Math.max(this.shakeIntensity, clamped));
+      this.shakeMaxDuration = Math.max(0.06, duration);
+      this.shakeTimer = Math.max(this.shakeTimer, duration);
+      const len = Math.hypot(opts.dirX || 0, opts.dirY || 0);
+      if (len > 0.01) {
+        this.shakeDirX = opts.dirX / len;
+        this.shakeDirY = opts.dirY / len;
+      } else {
+        this.shakeDirX = 0;
+        this.shakeDirY = 0;
+      }
+    }
   }
 
   spawnFloatingText(x, y, text, color = "#FFFFFF", size = 14, boldPop = false) {
@@ -886,13 +912,27 @@ export class CombatSystem {
 
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(0, this.shakeTimer - rawDt);
-      const mag = this.shakeIntensity * (this.shakeTimer / 0.18);
-      this.shakeOffsetX = (Math.random() * 2 - 1) * mag;
-      this.shakeOffsetY = (Math.random() * 2 - 1) * mag;
-      if (this.shakeTimer === 0) {
+      if (this.shakeTimer === 0 || this.suppressVfx) {
         this.shakeIntensity = 0;
         this.shakeOffsetX = 0;
         this.shakeOffsetY = 0;
+        this.shakeDirX = 0;
+        this.shakeDirY = 0;
+      } else {
+        const ratio = Math.min(1, this.shakeTimer / Math.max(0.06, this.shakeMaxDuration));
+        const damped = this.shakeIntensity * Math.pow(ratio, 1.55);
+        this.shakePhase += rawDt * 68;
+        const osc = Math.sin(this.shakePhase);
+        const jitterX = (Math.random() * 2 - 1) * damped * 0.48;
+        const jitterY = (Math.random() * 2 - 1) * damped * 0.48;
+        const hasDir = Math.abs(this.shakeDirX) > 0.01 || Math.abs(this.shakeDirY) > 0.01;
+        if (hasDir) {
+          this.shakeOffsetX = this.shakeDirX * damped * 0.85 * osc + jitterX;
+          this.shakeOffsetY = this.shakeDirY * damped * 0.85 * osc + jitterY;
+        } else {
+          this.shakeOffsetX = osc * damped * 0.72 + jitterX;
+          this.shakeOffsetY = Math.cos(this.shakePhase * 1.17) * damped * 0.72 + jitterY;
+        }
       }
     }
   }
@@ -985,7 +1025,10 @@ export class CombatSystem {
             this.spawnShockwave(hz.x, hz.y, hz.radius * 0.65, impactColor, 0.26);
             this.spawnHitSparks(hz.x, hz.y, impactColor, 18);
           }
-          this.addCameraShake(hz.kind === "thunder_wave" ? 9 : 7, 0.22);
+          this.addCameraShake(hz.kind === "thunder_wave" ? 10.5 : 8.5, 0.26, { dirX: 0, dirY: 1 });
+          if (typeof this.callbacks.onBossImpact === "function") {
+            this.callbacks.onBossImpact(hz.kind === "thunder_wave" ? "thunder" : "heavy");
+          }
 
           const dist = Math.hypot(hero.x - hz.x, hero.y - hz.y);
           if (dist <= hz.radius + hero.hurtboxRadius) {

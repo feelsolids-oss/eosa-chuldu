@@ -657,6 +657,9 @@ export class GuardianSystem {
           target = hero.findNearestMonster(monsters);
         }
         if (target && !target.dead) {
+          if (this.game.audioSystem) {
+            this.game.audioSystem.playGuardianSkill(spec.id);
+          }
           if (spec.id === "guardian_hipmang") {
             this.triggerHipmangAssistDash(target);
           } else {

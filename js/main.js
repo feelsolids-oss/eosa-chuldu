@@ -98,6 +98,11 @@ class EosaGame {
       onSpawnMinions: (templateKey, x, y, count) => this.spawnBossMinions(templateKey, x, y, count),
       onCritHit: () => {
         if (this.audioSystem) this.audioSystem.playCrit();
+      },
+      onBossImpact: (kind) => {
+        if (!this.audioSystem) return;
+        if (kind === "thunder") this.audioSystem.playThunder();
+        else this.audioSystem.playBossImpact(kind);
       }
     });
     this.guardianSystem = new GuardianSystem(this);
@@ -577,7 +582,12 @@ class EosaGame {
     this.stageBossKills = 0;
 
     this.combat.spawnShockwave(bx, by, 180, "#D94E34", 0.45);
-    this.combat.addCameraShake(7, 0.25);
+    this.combat.addCameraShake(9.5, 0.30, { dirX: 0, dirY: 1 });
+    if (this.battleCinema) {
+      this.battleCinema.triggerBossEntrance(boss, {
+        titleTag: `${stage.name} · 관문 수괴 출현`
+      });
+    }
     this.ui.showToast(`👹 수배 두목 [${boss.name}] 출현!`);
     return true;
   }

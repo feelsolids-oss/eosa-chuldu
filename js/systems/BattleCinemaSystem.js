@@ -4,6 +4,7 @@
  */
 
 const CUTIN_DURATION_SEC = 0.85;
+const BOSS_ENTRANCE_DURATION_SEC = 1.25;
 
 const PATTERN_NAMES = {
   ssireum_charge: "들배지기 돌진",
@@ -26,6 +27,10 @@ export class BattleCinemaSystem {
     // 어사출두 0.85초 대각선 컷인 타이머
     this.cutInTimer = 0;
     this.cutInGuardianId = "guardian_hipmang";
+
+    // 보스 등장 컷인 상태 (상하 레터박스 + 수괴 경고 기세 띠)
+    this.bossEntranceTimer = 0;
+    this.bossEntranceData = null;
 
     this.mountDom();
   }
@@ -69,6 +74,22 @@ export class BattleCinemaSystem {
       root.appendChild(cutInWrap);
     }
 
+    // 3. 보스 등장 시네마틱 컷인 오버레이 (상·하단 레터박스 + 중앙 기세 띠)
+    let bossEntWrap = document.getElementById("cinema-boss-entrance");
+    if (!bossEntWrap) {
+      bossEntWrap = document.createElement("div");
+      bossEntWrap.id = "cinema-boss-entrance";
+      bossEntWrap.className = "cinema-boss-entrance hidden";
+      bossEntWrap.innerHTML = `
+        <div class="cinema-letterbox-bar top"></div>
+        <div class="cinema-boss-entrance-band">
+          <canvas id="cinema-boss-entrance-canvas" width="960" height="200"></canvas>
+        </div>
+        <div class="cinema-letterbox-bar bottom"></div>
+      `;
+      root.appendChild(bossEntWrap);
+    }
+
     this.el = {
       bossWrap,
       bossName: document.getElementById("cinema-boss-name"),
@@ -78,7 +99,9 @@ export class BattleCinemaSystem {
       hpFill: document.getElementById("cinema-boss-hp-fill"),
       hpLabel: document.getElementById("cinema-boss-hp-label"),
       cutInWrap,
-      cutInCanvas: document.getElementById("cinema-cutin-canvas")
+      cutInCanvas: document.getElementById("cinema-cutin-canvas"),
+      bossEntWrap,
+      bossEntCanvas: document.getElementById("cinema-boss-entrance-canvas")
     };
   }
 
@@ -93,7 +116,7 @@ export class BattleCinemaSystem {
    * 암행어사 출두야! 발동 시 주인공 action 포즈 + 현재 장착 수호령(힙망/효비) 0.85초 대각선 슬래시 컷인 트리거
    */
   triggerChulduCutIn() {
-    if (this.game.state?.fxEnabled === false) return;
+    if (this.game.state?.fxEnabled === false || this.game.combat?.suppressVfx) return;
     this.cutInTimer = CUTIN_DURATION_SEC;
     if (this.game.guardianSystem) {
       this.cutInGuardianId = this.game.guardianSystem.getEquippedSpec().id;
@@ -105,9 +128,40 @@ export class BattleCinemaSystem {
     }
   }
 
+  /**
+   * 관문 수괴 / 봉인탑 층주 등장 컷인 연출 (0.28초 임팩트 히트스톱 + 상·하단 레터박스 + 경고 기세 띠)
+   */
+  triggerBossEntrance(boss, opts = {}) {
+    if (!boss) return;
+    if (this.game.audioSystem) {
+      this.game.audioSystem.playBossEntrance();
+    }
+    if (this.game.state?.fxEnabled === false || this.game.combat?.suppressVfx) return;
+
+    const patternLabel = PATTERN_NAMES[boss.pattern] || "강력한 수괴 패턴";
+    this.bossEntranceData = {
+      id: boss.id,
+      name: boss.name || "관문 수괴",
+      titleTag: opts.titleTag || (opts.isTower ? `마이산 봉인탑 · 제 ${opts.floor || 1} 층주 강림` : (boss.titleTag || "관문 수괴 출현")),
+      warning: opts.warning || `⚠️ 위험 경고 · [${patternLabel}] 기믹 주의!`,
+      accent: boss.accent || "#FF4D6D"
+    };
+    this.bossEntranceTimer = BOSS_ENTRANCE_DURATION_SEC;
+
+    // 전투 템포를 해치지 않는 0.28초 임팩트 히트스톱 + 묵직한 방향성 지면 흔들림
+    if (this.game.combat) {
+      this.game.combat.hitstopTimer = Math.max(this.game.combat.hitstopTimer, 0.28);
+      this.game.combat.addCameraShake(10.0, 0.34, { dirX: 0, dirY: 1 });
+    }
+    if (this.el && this.el.bossEntWrap) {
+      this.el.bossEntWrap.classList.remove("hidden");
+    }
+  }
+
   update(dt) {
     this.updateBossDualHpBar(dt);
     this.updateChulduCutIn(dt);
+    this.updateBossEntranceCutIn(dt);
   }
 
   updateBossDualHpBar(dt) {
@@ -311,6 +365,99 @@ export class BattleCinemaSystem {
     ctx.strokeStyle = "#FFD166";
     ctx.lineWidth = 2.5;
     ctx.stroke();
+
+    ctx.restore();
+  }
+
+  updateBossEntranceCutIn(dt) {
+    if (this.bossEntranceTimer <= 0 || !this.bossEntranceData) return;
+
+    this.bossEntranceTimer = Math.max(0, this.bossEntranceTimer - dt);
+    if (this.bossEntranceTimer <= 0 || this.game.combat?.suppressVfx) {
+      this.bossEntranceTimer = 0;
+      if (this.el && this.el.bossEntWrap) {
+        this.el.bossEntWrap.classList.add("hidden");
+      }
+      return;
+    }
+
+    const canvas = this.el.bossEntCanvas;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const data = this.bossEntranceData;
+    const progress = 1 - this.bossEntranceTimer / BOSS_ENTRANCE_DURATION_SEC;
+    const alpha = progress < 0.14 ? (progress / 0.14) : (progress > 0.78 ? (1 - progress) / 0.22 : 1.0);
+    const slamX = (1 - Math.min(1, progress / 0.18)) * 140;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+    // 수평 기세 띠 배경 그라데이션 (심야 흑요석 + 붉은 살기)
+    const bg = ctx.createLinearGradient(0, 0, W, 0);
+    bg.addColorStop(0, "rgba(10, 8, 16, 0.08)");
+    bg.addColorStop(0.14, "rgba(38, 10, 18, 0.94)");
+    bg.addColorStop(0.5, "rgba(68, 14, 24, 0.96)");
+    bg.addColorStop(0.86, "rgba(38, 10, 18, 0.94)");
+    bg.addColorStop(1, "rgba(10, 8, 16, 0.08)");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 20, W, H - 40);
+
+    // 상·하단 붉은·황금 경계 라인
+    ctx.fillStyle = "#FF4D6D";
+    ctx.fillRect(40, 20, W - 80, 3);
+    ctx.fillRect(40, H - 23, W - 80, 3);
+    ctx.fillStyle = "rgba(255, 209, 102, 0.75)";
+    ctx.fillRect(80, 25, W - 160, 1.5);
+    ctx.fillRect(80, H - 27, W - 160, 1.5);
+
+    // 붉은 기세 스피드라인
+    ctx.strokeStyle = "rgba(255, 77, 109, 0.26)";
+    for (let i = 0; i < 12; i++) {
+      const ly = 32 + i * 12;
+      const lx = W - ((i * 113 + progress * 920) % (W + 240));
+      ctx.lineWidth = (i % 3) + 1;
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(lx + 160, ly);
+      ctx.stroke();
+    }
+
+    // 보스 스프라이트 포트레이트 (좌측 슬램 등장)
+    const monSprites = this.game.monsterSpriteBank ? this.game.monsterSpriteBank.sprites : {};
+    const bSprite = monSprites[data.id];
+    if (bSprite) {
+      const sc = 162 / Math.max(bSprite.width, bSprite.height);
+      const dw = bSprite.width * sc;
+      const dh = bSprite.height * sc;
+      ctx.save();
+      ctx.shadowColor = "#FF4D6D";
+      ctx.shadowBlur = 22;
+      ctx.drawImage(bSprite, W * 0.21 - dw * 0.5 - slamX, H * 0.50 - dh * 0.5, dw, dh);
+      ctx.restore();
+    }
+
+    // 보스 칭호 · 이름 · 위험 경고 타이포그래피
+    ctx.textAlign = "center";
+    const textX = W * 0.56 + slamX * 0.45;
+
+    ctx.font = '800 14px "Pretendard", "Malgun Gothic", sans-serif';
+    ctx.fillStyle = "#FFD166";
+    ctx.fillText(`— ${data.titleTag} —`, textX, H * 0.32);
+
+    ctx.font = '900 38px "Gungsuh", "궁서", "Batang", serif';
+    ctx.fillStyle = "#FFF5F5";
+    ctx.shadowColor = "#D90429";
+    ctx.shadowBlur = 18;
+    ctx.fillText(data.name, textX, H * 0.59);
+
+    ctx.shadowBlur = 0;
+    ctx.font = '800 14px "Pretendard", "Malgun Gothic", sans-serif';
+    ctx.fillStyle = "#FF8FA3";
+    ctx.fillText(data.warning, textX, H * 0.78);
 
     ctx.restore();
   }
