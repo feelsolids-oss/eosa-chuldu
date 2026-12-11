@@ -261,17 +261,22 @@
       <div class="joystick-hint">WASD / 드래그</div>
     </div>
 
-    <!-- 마을 거점 전용 하단 정비·출정 빠른 안내 바 -->
+    <!-- 마을 거점 전용 하단 메인 정비·출정 바 (마을 모드 시 하단 액션 독 대체, 겹침 방지) -->
     <div id="village-hub-banner" class="village-hub-banner hidden">
-      <div class="vhb-info">
-        <span class="vhb-badge">🏮 안전 거점</span>
-        <span class="vhb-text">전투가 중단되고 체력이 회복됩니다. 정비 후 출정할 사냥터를 선택하세요.</span>
+      <div class="vhb-main-row">
+        <button id="btn-vhb-deploy" class="gold-btn vhb-deploy-cta">⚔️ 출정 (맵 선택)</button>
+        <div class="vhb-gear-group">
+          <button id="btn-vhb-equip" class="sub-btn vhb-slot-btn">🛡️ 착용창</button>
+          <button id="btn-vhb-inv" class="sub-btn vhb-slot-btn">🎒 인벤토리</button>
+        </div>
+        <div class="vhb-sub-group">
+          <button id="btn-vhb-inn" class="sub-btn vhb-mini-btn">🍶 주막</button>
+          <button id="btn-vhb-guide" class="sub-btn vhb-mini-btn">🗺️ 기행</button>
+        </div>
       </div>
-      <div class="vhb-actions">
-        <button id="btn-vhb-deploy" class="gold-btn small">⚔️ 출정 맵 선택</button>
-        <button id="btn-vhb-equip" class="sub-btn" style="padding:5px 9px; font-size:11px;">🛡️ 장비·연마</button>
-        <button id="btn-vhb-inn" class="sub-btn" style="padding:5px 9px; font-size:11px;">🍶 주막 보급</button>
-        <button id="btn-vhb-guide" class="sub-btn" style="padding:5px 9px; font-size:11px;">🗺️ 진안 기행</button>
+      <div class="vhb-status-line">
+        <span class="vhb-badge">🏮 안전 거점</span>
+        <span class="vhb-text">체력이 자동 회복됩니다. 착용창·인벤토리 정비 후 [출정]으로 사냥터에 진입하세요.</span>
       </div>
     </div>
 
@@ -539,7 +544,7 @@
           <h3 class="section-heading">⚔️ 착용창 · 4부위 장착 슬롯 (슬롯 +1당 부위 주스탯 +8% 증폭)</h3>
           <div id="equip-slots-grid" class="equip-slots-grid"></div>
 
-          <div class="equip-inv-header-row">
+          <div id="equip-inv-header" class="equip-inv-header-row">
             <h3 class="section-heading" style="margin: 0;">🎒 인벤토리 가방 (<span id="equip-inv-count">0</span> / 24)</h3>
             <button id="btn-dismantle-low" class="sub-btn" style="padding: 4px 10px; font-size: 11px;">🧹 저등급·하위 일괄 분해</button>
           </div>

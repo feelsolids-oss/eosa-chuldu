@@ -129,6 +129,7 @@ export class UiSystem {
       btnOpenRegionGuideVillage: document.getElementById("btn-open-region-guide-village"),
       btnVhbDeploy: document.getElementById("btn-vhb-deploy"),
       btnVhbEquip: document.getElementById("btn-vhb-equip"),
+      btnVhbInv: document.getElementById("btn-vhb-inv"),
       btnVhbInn: document.getElementById("btn-vhb-inn"),
       btnVhbGuide: document.getElementById("btn-vhb-guide"),
       stageChapterLabel: document.getElementById("stage-chapter-label"),
@@ -692,7 +693,10 @@ export class UiSystem {
       });
     }
     if (this.el.btnVhbEquip) {
-      this.el.btnVhbEquip.addEventListener("click", () => this.openModal("modal-equip"));
+      this.el.btnVhbEquip.addEventListener("click", () => this.openEquipModalSection("slots"));
+    }
+    if (this.el.btnVhbInv) {
+      this.el.btnVhbInv.addEventListener("click", () => this.openEquipModalSection("inventory"));
     }
     if (this.el.btnVhbInn) {
       this.el.btnVhbInn.addEventListener("click", () => this.openModal("modal-inn"));
@@ -1269,6 +1273,19 @@ export class UiSystem {
     const targetIdx = typeof preselectIndex === "number" ? preselectIndex : (this.game.state.stageIndex || 0);
     this.selectedDeployStageIndex = Math.max(0, Math.min(unlockedMax, targetIdx));
     this.openModal("modal-deploy-map");
+  }
+
+  openEquipModalSection(section = "slots") {
+    this.openModal("modal-equip");
+    requestAnimationFrame(() => {
+      if (section === "inventory") {
+        const invHdr = document.getElementById("equip-inv-header");
+        if (invHdr) invHdr.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (this.el.modalEquip) {
+        const body = this.el.modalEquip.querySelector(".modal-body");
+        if (body) body.scrollTop = 0;
+      }
+    });
   }
 
   renderDeployMapModal(isPeriodic = false) {
@@ -3021,7 +3038,10 @@ export class UiSystem {
       this.el.hudExpText.textContent = expText;
     }
 
-    // 2. 중앙 사냥터 vs 마을 거점 / 일일 던전 / 마이산 봉인탑 타이머
+    // 2. 중앙 사냥터 vs 마을 거점 / 일일 던전 / 마이산 봉인탑 상단 바 전환
+    if (this.el.appRoot) {
+      this.el.appRoot.classList.toggle("village-mode-active", Boolean(g.inVillage));
+    }
     if (g.inVillage) {
       this.el.normalStageControls.classList.add("hidden");
       this.el.dungeonStageControls.classList.add("hidden");
