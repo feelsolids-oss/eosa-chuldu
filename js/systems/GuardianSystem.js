@@ -232,18 +232,25 @@ export class GuardianSystem {
     this.y = 800 + 20;
     this.facingRight = false;
     this.animTime = 0;
+    this.isMoving = false;
     this.assistTimer = 1.6;
+    this.windupTimer = 0;
+    this.windupDuration = 0.18;
+    this.pendingAssistTarget = null;
 
     // 힙망 돌진 상태 (보조 돌진 & 피버 연속 관통 질주)
     this.dashTimer = 0;
     this.dashVx = 0;
     this.dashVy = 0;
     this.isFeverRush = false;
+    this.hipmangFeverFinaleDone = false;
     this.dashHitSet = new Set();
     this.trails = [];
+    this.windRings = [];
 
     // 효비 번개 발톱 & 뇌전 포효 이펙트
     this.clawEffects = [];
+    this.roarEmblems = [];
     this.feverRoarPulseTimer = 0;
 
     // 5단계 신화 옥마패: 3타 추가 관통 검기 투사체
@@ -441,6 +448,7 @@ export class GuardianSystem {
       // 청염 흑마 힙망: 즉시 화면 내 적 연속 관통 질주 개시
       this.dashTimer = 0.02;
       this.isFeverRush = true;
+      this.hipmangFeverFinaleDone = false;
     }
   }
 
@@ -449,10 +457,21 @@ export class GuardianSystem {
     const combat = this.game.combat;
     const monsters = this.game.monsters;
     const radius = 340;
+    const suppressVfx = Boolean(combat?.suppressVfx);
 
-    combat.spawnShockwave(this.x, this.y, radius, "#FFD166", 0.52);
-    combat.spawnShockwave(hero.x, hero.y, radius * 0.72, "#FF9F1C", 0.38);
-    combat.addCameraShake(9, 0.28);
+    // 동심원 뇌전 충격파 3연타 & 효비 머리 위 황금 호랑이 영혼 문양 포효 연출
+    combat.spawnShockwave(this.x, this.y, radius, "#FFD166", 0.56);
+    combat.spawnShockwave(this.x, this.y, radius * 0.72, "#FF9F1C", 0.42);
+    combat.spawnShockwave(hero.x, hero.y, radius * 0.46, "#FFFFFF", 0.30);
+    if (!suppressVfx) {
+      this.roarEmblems.push({
+        x: this.x,
+        y: this.y - 54,
+        life: 0.78,
+        maxLife: 0.78
+      });
+    }
+    combat.addCameraShake(9.5, 0.30);
     combat.spawnFloatingText(this.x, this.y - 68, "🐯 범바위 뇌전 포효!", "#FFD166", 17, true);
 
     let boltCount = 0;
@@ -525,14 +544,23 @@ export class GuardianSystem {
       }
     }
 
-    // 2. 잔상 및 발톱 이펙트 타이머 감소
+    // 2. 잔상, 바람 충격파, 발톱 및 포효 문양 타이머 감소
+    const suppressVfx = Boolean(combat?.suppressVfx);
     for (let i = this.trails.length - 1; i >= 0; i--) {
       this.trails[i].life -= dt;
       if (this.trails[i].life <= 0) this.trails.splice(i, 1);
     }
+    for (let i = this.windRings.length - 1; i >= 0; i--) {
+      this.windRings[i].life -= dt;
+      if (this.windRings[i].life <= 0) this.windRings.splice(i, 1);
+    }
     for (let i = this.clawEffects.length - 1; i >= 0; i--) {
       this.clawEffects[i].life -= dt;
       if (this.clawEffects[i].life <= 0) this.clawEffects.splice(i, 1);
+    }
+    for (let i = this.roarEmblems.length - 1; i >= 0; i--) {
+      this.roarEmblems[i].life -= dt;
+      if (this.roarEmblems[i].life <= 0) this.roarEmblems.splice(i, 1);
     }
 
     // 3. 피버 중 합동기 지속 동작
@@ -549,16 +577,40 @@ export class GuardianSystem {
       }
     } else {
       this.isFeverRush = false;
+      this.hipmangFeverFinaleDone = false;
       this.feverRoarPulseTimer = 0;
     }
 
     // 4. 힙망 일반 돌진 보조기 진행 중
     if (this.dashTimer > 0) {
+      this.isMoving = true;
       this.dashTimer -= dt;
       this.x += this.dashVx * dt;
       this.y += this.dashVy * dt;
-      this.trails.push({ x: this.x, y: this.y, color: spec.themeColor, life: 0.22 });
-      if (this.trails.length > 10) this.trails.shift();
+      if (!suppressVfx) {
+        this.trails.push({
+          x: this.x,
+          y: this.y,
+          facingRight: this.facingRight,
+          spriteKey: spec.spriteKey,
+          color: spec.themeColor,
+          secondaryColor: null,
+          isFever: false,
+          life: 0.24,
+          maxLife: 0.24
+        });
+        if (this.trails.length > 12) this.trails.shift();
+        if (Math.random() < dt * 16) {
+          this.windRings.push({
+            x: this.x,
+            y: this.y - 16,
+            angle: Math.atan2(this.dashVy, this.dashVx),
+            color: "#38E4AE",
+            life: 0.22,
+            maxLife: 0.22
+          });
+        }
+      }
 
       for (const m of monsters) {
         if (m.dead || this.dashHitSet.has(m.uid)) continue;
@@ -570,7 +622,29 @@ export class GuardianSystem {
             isSkill: true,
             hitColor: "#38E4AE"
           });
-          combat.spawnHitSparks(m.x, m.y - 12, "#38E4AE", 8);
+          combat.spawnHitSparks(m.x, m.y - 14, "#38E4AE", 12);
+          combat.spawnHitSparks(m.x, m.y - 14, "#A8FFDB", 5);
+        }
+      }
+      return;
+    }
+
+    // 4.5. 보조 스킬 발동 직전 0.18초 웅크림 기운 응축(wind-up)
+    if (this.windupTimer > 0) {
+      this.isMoving = false;
+      this.windupTimer -= dt;
+      if (this.windupTimer <= 0) {
+        let target = this.pendingAssistTarget;
+        this.pendingAssistTarget = null;
+        if (!target || target.dead) {
+          target = hero.findNearestMonster(monsters);
+        }
+        if (target && !target.dead) {
+          if (spec.id === "guardian_hipmang") {
+            this.triggerHipmangAssistDash(target);
+          } else {
+            this.triggerHyobiLightningClaw(target, monsters, hero, combat, lvBonusMult);
+          }
         }
       }
       return;
@@ -585,8 +659,15 @@ export class GuardianSystem {
     const dx = targetX - this.x;
     const dy = targetY - this.y;
     const followLerp = 1 - Math.pow(0.0008, dt);
-    this.x += dx * followLerp;
-    this.y += dy * followLerp;
+    const stepX = dx * followLerp;
+    const stepY = dy * followLerp;
+    this.x += stepX;
+    this.y += stepY;
+    this.isMoving = Math.hypot(stepX, stepY) > 0.65;
+
+    if (this.isMoving && !suppressVfx && Math.random() < dt * 12) {
+      combat.spawnFootDust(this.x, this.y + 4, spec.themeColor);
+    }
 
     if (Math.abs(dx) > 3) {
       this.facingRight = dx > 0;
@@ -596,17 +677,16 @@ export class GuardianSystem {
       this.facingRight = false;
     }
 
-    // 6. 자동 보조 공격 쿨타임 체크 (힙망 3초 / 효비 3.5초)
+    // 6. 자동 보조 공격 쿨타임 체크 (힙망 3초 / 효비 3.5초) -> 0.18초 기운 응축(wind-up) 진입
     this.assistTimer -= dt;
     if (this.assistTimer <= 0 && monsters.length > 0) {
       const nearest = hero.findNearestMonster(monsters);
       if (nearest && Math.hypot(nearest.x - hero.x, nearest.y - hero.y) <= 340) {
         this.assistTimer = spec.assistCooldown;
-        if (spec.id === "guardian_hipmang") {
-          this.triggerHipmangAssistDash(nearest);
-        } else {
-          this.triggerHyobiLightningClaw(nearest, monsters, hero, combat, lvBonusMult);
-        }
+        this.windupDuration = 0.18;
+        this.windupTimer = 0.18;
+        this.pendingAssistTarget = nearest;
+        this.facingRight = nearest.x > this.x;
       }
     }
   }
@@ -622,9 +702,43 @@ export class GuardianSystem {
     this.dashVy = ((ty - this.y) / dist) * spd;
     this.facingRight = this.dashVx > 0;
     this.dashTimer = Math.max(0.24, Math.min(0.52, dist / spd));
+    this.game.combat?.spawnShockwave(this.x, this.y, 64, "#38E4AE", 0.24);
   }
 
   updateHipmangFeverRush(dt, hero, monsters, combat, lvBonusMult) {
+    const suppressVfx = Boolean(combat?.suppressVfx);
+    this.isMoving = true;
+
+    // 피버 종료 0.5초 전: 주인공 주변으로 귀환하며 마무리 청염 파동 1회 방출
+    if (hero.feverTimer <= 0.5 && !this.hipmangFeverFinaleDone) {
+      this.hipmangFeverFinaleDone = true;
+      this.x = hero.x - 28;
+      this.y = hero.y + 12;
+      this.dashTimer = 0.45;
+      this.dashVx = 0;
+      this.dashVy = 0;
+
+      const finaleRadius = 240;
+      combat.spawnShockwave(hero.x, hero.y, finaleRadius, "#38E4AE", 0.46);
+      combat.spawnShockwave(hero.x, hero.y, finaleRadius * 0.65, "#FFD166", 0.34);
+      combat.addCameraShake(7.5, 0.24);
+      combat.spawnFloatingText(hero.x, hero.y - 74, "🔥 청염 흑마 피날레!", "#38E4AE", 17, true);
+
+      for (const m of monsters) {
+        if (m.dead) continue;
+        if (Math.hypot(m.x - hero.x, m.y - hero.y) <= finaleRadius + m.radius) {
+          combat.resolveHeroAttack(hero, m, {
+            dmgMult: 1.85 * lvBonusMult,
+            knockback: 14,
+            isSkill: true,
+            hitColor: "#38E4AE"
+          });
+          combat.spawnHitSparks(m.x, m.y - 12, "#FFD166", 8);
+        }
+      }
+      return;
+    }
+
     this.dashTimer -= dt;
     if (this.dashTimer <= 0) {
       this.dashHitSet.clear();
@@ -638,17 +752,39 @@ export class GuardianSystem {
         ty = pick.y + Math.sin(ang) * 95;
       }
       const dist = Math.hypot(tx - this.x, ty - this.y) || 1;
-      const spd = 650;
+      const spd = 670;
       this.dashVx = ((tx - this.x) / dist) * spd;
       this.dashVy = ((ty - this.y) / dist) * spd;
       this.facingRight = this.dashVx > 0;
-      this.dashTimer = Math.max(0.28, Math.min(0.56, dist / spd));
+      this.dashTimer = Math.max(0.26, Math.min(0.54, dist / spd));
+      if (!suppressVfx) {
+        this.windRings.push({
+          x: this.x,
+          y: this.y - 16,
+          angle: Math.atan2(this.dashVy, this.dashVx),
+          color: "#FFD166",
+          life: 0.26,
+          maxLife: 0.26
+        });
+      }
     }
 
     this.x += this.dashVx * dt;
     this.y += this.dashVy * dt;
-    this.trails.push({ x: this.x, y: this.y, color: "#38E4AE", life: 0.24 });
-    if (this.trails.length > 12) this.trails.shift();
+    if (!suppressVfx) {
+      this.trails.push({
+        x: this.x,
+        y: this.y,
+        facingRight: this.facingRight,
+        spriteKey: "guardian_hipmang",
+        color: "#38E4AE",
+        secondaryColor: "#FFD166",
+        isFever: true,
+        life: 0.30,
+        maxLife: 0.30
+      });
+      if (this.trails.length > 16) this.trails.shift();
+    }
 
     for (const m of monsters) {
       if (m.dead || this.dashHitSet.has(m.uid)) continue;
@@ -660,28 +796,51 @@ export class GuardianSystem {
           isSkill: true,
           hitColor: "#38E4AE"
         });
-        combat.spawnHitSparks(m.x, m.y - 12, "#38E4AE", 8);
+        combat.spawnHitSparks(m.x, m.y - 12, "#38E4AE", 10);
+        combat.spawnHitSparks(m.x, m.y - 12, "#FFD166", 4);
       }
     }
   }
 
   triggerHyobiLightningClaw(primaryTarget, monsters, hero, combat, lvBonusMult) {
+    const suppressVfx = Boolean(combat?.suppressVfx);
+    const startX = this.x;
+    const startY = this.y;
     const ang = Math.atan2(primaryTarget.y - this.y, primaryTarget.x - this.x);
     this.facingRight = Math.cos(ang) > 0;
 
-    // 적 앞으로 경쾌하게 도약
+    // 적 앞으로 경쾌하게 도약 + 도약 궤적 잔상
     this.x = primaryTarget.x - Math.cos(ang) * 34;
     this.y = primaryTarget.y - Math.sin(ang) * 24;
 
-    this.clawEffects.push({
-      x: primaryTarget.x,
-      y: primaryTarget.y - 16,
-      angle: ang,
-      life: 0.30,
-      maxLife: 0.30
-    });
+    if (!suppressVfx) {
+      for (let i = 1; i <= 3; i++) {
+        const frac = i / 4;
+        this.trails.push({
+          x: startX + (this.x - startX) * frac,
+          y: startY + (this.y - startY) * frac,
+          facingRight: this.facingRight,
+          spriteKey: "guardian_hyobi",
+          color: "#FFD166",
+          secondaryColor: "#FFFFFF",
+          isFever: false,
+          life: 0.22 + i * 0.03,
+          maxLife: 0.28
+        });
+      }
+      this.clawEffects.push({
+        x: primaryTarget.x,
+        y: primaryTarget.y - 16,
+        angle: ang,
+        life: 0.34,
+        maxLife: 0.34
+      });
+    }
 
-    combat.spawnHitSparks(primaryTarget.x, primaryTarget.y - 14, "#FFD166", 12);
+    // 지면 미니 번개 충격파 & 스파크
+    combat.spawnShockwave(primaryTarget.x, primaryTarget.y, 92, "#FFD166", 0.28);
+    combat.spawnLightningBolt(primaryTarget.x, primaryTarget.y);
+    combat.spawnHitSparks(primaryTarget.x, primaryTarget.y - 14, "#FFD166", 14);
 
     // 전방 적 무리 범위 타격 (210% 피해)
     let hitCount = 0;
@@ -800,17 +959,68 @@ export class GuardianSystem {
     const spec = this.getEquippedSpec();
     const bank = this.game.monsterSpriteBank;
     const sprite = bank ? bank.sprites[spec.spriteKey] : null;
+    const suppressVfx = Boolean(this.game.combat?.suppressVfx);
 
-    // 1. 돌진 불꽃 잔상
-    for (const tr of this.trails) {
-      const a = Math.max(0, tr.life / 0.24) * 0.42;
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.fillStyle = tr.color;
-      ctx.beginPath();
-      ctx.arc(tr.x, tr.y - 18, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+    // 1. 피버 유성 꼬리 & 다중 잔상 실루엣 + 타원형 바람 충격파
+    if (!suppressVfx) {
+      for (const wr of this.windRings) {
+        const p = 1 - wr.life / wr.maxLife;
+        ctx.save();
+        ctx.translate(wr.x, wr.y);
+        ctx.rotate(wr.angle);
+        ctx.globalAlpha = (1 - p) * 0.72;
+        ctx.strokeStyle = wr.color;
+        ctx.lineWidth = 2.6 * (1 - p * 0.5);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 10 + p * 18, 20 + p * 26, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (this.trails.length > 1 && this.isFeverRush) {
+        // 힙망 피버 지그재그 유성 꼬리 궤적 (청염 + 황금 이중 라인)
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.shadowColor = "#38E4AE";
+        ctx.shadowBlur = 16;
+        ctx.strokeStyle = "rgba(56, 228, 174, 0.55)";
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        for (let i = 0; i < this.trails.length; i++) {
+          const tr = this.trails[i];
+          if (i === 0) ctx.moveTo(tr.x, tr.y - 22);
+          else ctx.lineTo(tr.x, tr.y - 22);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(255, 209, 102, 0.78)";
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const tr of this.trails) {
+        const a = Math.max(0, tr.life / (tr.maxLife || 0.24)) * 0.42;
+        const trSprite = bank?.sprites?.[tr.spriteKey] || sprite;
+        ctx.save();
+        ctx.globalAlpha = a;
+        if (trSprite) {
+          const trH = tr.isFever ? 74 : 64;
+          const trW = (trSprite.width / trSprite.height) * trH;
+          ctx.translate(tr.x, tr.y - 4);
+          if (tr.facingRight) ctx.scale(-1, 1);
+          ctx.shadowColor = tr.secondaryColor || tr.color;
+          ctx.shadowBlur = 12;
+          ctx.drawImage(trSprite, -trW * 0.5, -trH + 8, trW, trH);
+        } else {
+          ctx.fillStyle = tr.color;
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y - 18, 15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
     }
 
     // 2. 발밑 수호령 오라 & 그림자
@@ -827,11 +1037,61 @@ export class GuardianSystem {
     ctx.fill();
     ctx.restore();
 
-    // 3. 추출 일러스트 스프라이트 (통통 튀는 바운스 + 좌우 방향 반전)
-    // 원본 monster_sheet_3의 힙망/효비는 왼쪽을 바라보므로 오른쪽일 때 scaleX = -1 반전
-    const bounce = Math.abs(Math.sin(this.animTime * 9.5)) * 5;
-    const tilt = Math.sin(this.animTime * 9.5) * 0.04;
+    // 2.5. 정지 시 주변을 맴도는 영기 입자 3기 (힙망: 민트 청염 / 효비: 황금 뇌전 스파크)
+    if (!suppressVfx && !this.isMoving && this.windupTimer <= 0) {
+      const moteColor = spec.id === "guardian_hyobi" ? "#FFD166" : "#38E4AE";
+      ctx.save();
+      ctx.shadowColor = moteColor;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = moteColor;
+      for (let i = 0; i < 3; i++) {
+        const a = this.animTime * 2.6 + (Math.PI * 2 * i) / 3;
+        const mx = this.x + Math.cos(a) * 26;
+        const my = this.y - 24 + Math.sin(a * 1.4) * 10;
+        ctx.globalAlpha = 0.65 + Math.sin(this.animTime * 7 + i) * 0.25;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 3. 추출 일러스트 스프라이트 (정지 호흡 / 이동 질주 전경 / 0.18초 웅크림 기운 응축)
     const drawH = this.game.hero.isFever ? 78 : 68;
+    let bounce = 0;
+    let tilt = 0;
+    let scaleX = 1;
+    let scaleY = 1;
+
+    if (this.windupTimer > 0) {
+      const wp = Math.max(0, Math.min(1, 1 - this.windupTimer / Math.max(0.05, this.windupDuration)));
+      const crouch = Math.sin(wp * Math.PI);
+      scaleX = 1 + crouch * 0.16;
+      scaleY = 1 - crouch * 0.16;
+      bounce = -crouch * 4;
+      if (!suppressVfx) {
+        ctx.save();
+        ctx.translate(this.x, this.y - 20);
+        ctx.strokeStyle = spec.themeColor;
+        ctx.globalAlpha = 0.45 + wp * 0.5;
+        ctx.lineWidth = 2.6;
+        ctx.shadowColor = spec.themeColor;
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(12, 42 * (1 - wp * 0.65)), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (this.isMoving) {
+      // 이동·돌진 중: 전방으로 살짝 기울어진 질주 스텝
+      bounce = Math.abs(Math.sin(this.animTime * 13.5)) * 6.5;
+      tilt = -0.11 + Math.sin(this.animTime * 13.5) * 0.05;
+    } else {
+      // 정지 중: 차분한 호흡 바운스
+      bounce = Math.sin(this.animTime * 4.2) * 2.4 + 2.4;
+      scaleY = 1 + Math.sin(this.animTime * 4.2) * 0.03;
+      scaleX = 1 - Math.sin(this.animTime * 4.2) * 0.02;
+    }
 
     if (sprite) {
       const drawW = (sprite.width / sprite.height) * drawH;
@@ -839,36 +1099,90 @@ export class GuardianSystem {
       ctx.translate(this.x, this.y - bounce);
       if (this.facingRight) ctx.scale(-1, 1);
       ctx.rotate(tilt);
+      ctx.scale(scaleX, scaleY);
 
       ctx.shadowColor = spec.themeColor;
-      ctx.shadowBlur = this.game.hero.isFever ? 16 : 8;
+      ctx.shadowBlur = this.windupTimer > 0 ? 18 : this.game.hero.isFever ? 16 : 8;
       ctx.drawImage(sprite, -drawW * 0.5, -drawH + 8, drawW, drawH);
       ctx.restore();
     }
   }
 
   /**
-   * 효비 황금 번개 발톱 및 5단계 옥마패 관통 검기 오버레이 렌더링
+   * 효비 X자 5연 번개 발톱 · 황금 호랑이 포효 문양 & 5단계 옥마패 관통 검기 오버레이 렌더링
    */
   renderEffects(ctx) {
-    // 효비 황금 번개 발톱 3연 할퀴기 궤적
+    const suppressVfx = Boolean(this.game.combat?.suppressVfx);
+    if (suppressVfx) return;
+
+    // 1. 효비 황금 번개 발톱 X자 교차 5연 할퀴기 궤적
     for (const ce of this.clawEffects) {
       const alpha = Math.max(0, ce.life / ce.maxLife);
+      const t = 1 - alpha;
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(ce.x, ce.y);
       ctx.rotate(ce.angle);
+      ctx.lineCap = "round";
       ctx.shadowColor = "#FFD166";
-      ctx.shadowBlur = 16;
+      ctx.shadowBlur = 18;
 
+      // 1차 대각 3연 발톱
       for (let k = -1; k <= 1; k++) {
         ctx.strokeStyle = k === 0 ? "#FFFFFF" : "#FFD166";
-        ctx.lineWidth = k === 0 ? 4.5 : 3.5;
+        ctx.lineWidth = (k === 0 ? 5.2 : 3.8) * alpha;
         ctx.beginPath();
-        ctx.moveTo(-34, k * 14 - 8);
-        ctx.quadraticCurveTo(0, k * 14, 38, k * 14 + 8);
+        ctx.moveTo(-40, k * 14 - 14);
+        ctx.quadraticCurveTo(0, k * 14 - 2, 42 * (0.65 + t * 0.35), k * 14 + 14);
         ctx.stroke();
       }
+      // 2차 X자 교차 역방향 2연 발톱 (총 5연 할퀴기)
+      for (const k of [-0.65, 0.65]) {
+        ctx.strokeStyle = "#FFF3C4";
+        ctx.lineWidth = 3.6 * alpha;
+        ctx.beginPath();
+        ctx.moveTo(-36, k * 16 + 16);
+        ctx.quadraticCurveTo(0, k * 16 + 2, 40 * (0.65 + t * 0.35), k * 16 - 16);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 2. 효비 범바위 뇌전 포효 시 머리 위 황금 호랑이 영혼 포효 문양
+    for (const re of this.roarEmblems) {
+      const p = 1 - re.life / re.maxLife;
+      const alpha = Math.max(0, 1 - p);
+      const sc = 0.72 + p * 0.75;
+      ctx.save();
+      ctx.translate(re.x, re.y - p * 18);
+      ctx.scale(sc, sc);
+      ctx.globalAlpha = alpha * 0.88;
+      ctx.shadowColor = "#FFD166";
+      ctx.shadowBlur = 22;
+
+      // 외곽 황금 포효 링
+      ctx.strokeStyle = "#FFD166";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 범바위 호랑이 왕(王)자 영혼 문양 + 8방 번개 가시
+      ctx.strokeStyle = "#FFF8E1";
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8 + p * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 38, Math.sin(a) * 38);
+        ctx.lineTo(Math.cos(a) * 52, Math.sin(a) * 52);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#FFD166";
+      ctx.font = '900 28px "Gungsuh", "궁서", serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("虎", 0, 2);
       ctx.restore();
     }
 
