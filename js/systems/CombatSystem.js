@@ -33,6 +33,8 @@ export class CombatSystem {
     this.arrestArrows = [];
     this.arrestActionFx = [];
     this.eliteSoldierSprites = this.buildEliteSoldierSpriteCache();
+    this.eliteSoldierSheetFrames = null;
+    this.loadEliteSoldierSheetSprites();
 
     // 적 원거리 투사체 및 5대 보스 설화 기믹 장판/낙하물
     this.enemyProjectiles = [];
@@ -231,6 +233,144 @@ export class CombatSystem {
       cache[role] = c;
     }
     return cache;
+  }
+
+  /**
+   * 첨부된 정예 병졸 3종(궁수·창수·검수) 실제 스프라이트 시트 비동기 슬라이싱 & 어두운 격자 배경 투명화
+   * - 로딩 완료 전에는 buildEliteSoldierSpriteCache() 폴백이 에러 없이 즉시 렌더링됨
+   * - Int32Array 4면 외곽 BFS Flood-Fill로 짙은 회색 격자 배경만 제거하고 캐릭터 흑색 외곽선·두정갑 보존
+   */
+  loadEliteSoldierSheetSprites() {
+    if (typeof Image === "undefined" || typeof document === "undefined") return;
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      try {
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        if (!iw || !ih) return;
+
+        // 1024x576 시트 실측 격자 내부 여백(경계선 3px 안쪽) 정규화 UV 좌표
+        const rows = {
+          archer: { y0: 55 / 576, yh: 129 / 576 },
+          spearman: { y0: 240 / 576, yh: 128 / 576 },
+          swordsman: { y0: 425 / 576, yh: 128 / 576 }
+        };
+        const cols = {
+          idle: { x0: 22 / 1024, xw: 117 / 1024 },
+          attack1: { x0: 145 / 1024, xw: 117 / 1024 },
+          attack2: { x0: 268 / 1024, xw: 117 / 1024 },
+          run: { x0: 391 / 1024, xw: 117 / 1024 },
+          attack3: { x0: 515 / 1024, xw: 117 / 1024 }
+        };
+
+        const outW = 96;
+        const outH = 104;
+        const totalPx = outW * outH;
+        const queue = new Int32Array(totalPx);
+        const visited = new Uint8Array(totalPx);
+        const frames = {};
+
+        const isDarkGridBg = (r, g, b) => {
+          const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+          const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+          // 어두운 무채색 격자(#181818~#424242, 채도차 <= 16)만 제거, 캐릭터 진한 흑색 윤곽선(<18) 보존
+          return minC >= 18 && maxC <= 68 && (maxC - minC) <= 16;
+        };
+
+        for (const [role, rUv] of Object.entries(rows)) {
+          frames[role] = {};
+          const sy = Math.round(rUv.y0 * ih);
+          const sh = Math.round(rUv.yh * ih);
+
+          for (const [pose, cUv] of Object.entries(cols)) {
+            const sx = Math.round(cUv.x0 * iw);
+            const sw = Math.round(cUv.xw * iw);
+
+            const c = document.createElement("canvas");
+            c.width = outW;
+            c.height = outH;
+            const ctx = c.getContext("2d", { willReadFrequently: true });
+            if (!ctx) continue;
+
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+            const imgData = ctx.getImageData(0, 0, outW, outH);
+            const d = imgData.data;
+
+            visited.fill(0);
+            let head = 0;
+            let tail = 0;
+
+            const trySeed = (x, y) => {
+              const idx = y * outW + x;
+              if (visited[idx]) return;
+              const p = idx << 2;
+              if (isDarkGridBg(d[p], d[p + 1], d[p + 2])) {
+                visited[idx] = 1;
+                queue[tail++] = idx;
+              }
+            };
+
+            // 4면 외곽 시드 등록
+            for (let x = 0; x < outW; x++) {
+              trySeed(x, 0);
+              trySeed(x, outH - 1);
+            }
+            for (let y = 1; y < outH - 1; y++) {
+              trySeed(0, y);
+              trySeed(outW - 1, y);
+            }
+
+            // 고속 정수 포인터 BFS Flood-Fill
+            while (head < tail) {
+              const idx = queue[head++];
+              const p = idx << 2;
+              d[p + 3] = 0;
+
+              const x = idx % outW;
+              const y = (idx - x) / outW;
+
+              if (x > 0) trySeed(x - 1, y);
+              if (x < outW - 1) trySeed(x + 1, y);
+              if (y > 0) trySeed(x, y - 1);
+              if (y < outH - 1) trySeed(x, y + 1);
+            }
+
+            // 1px 경계 안티앨리어싱 회색 테두리 정리
+            for (let y = 1; y < outH - 1; y++) {
+              for (let x = 1; x < outW - 1; x++) {
+                const idx = y * outW + x;
+                const p = idx << 2;
+                if (d[p + 3] === 0) continue;
+                const r = d[p];
+                const g = d[p + 1];
+                const b = d[p + 2];
+                const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+                const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+                if (minC >= 18 && maxC <= 80 && (maxC - minC) <= 18) {
+                  if (
+                    d[((idx - 1) << 2) + 3] === 0 ||
+                    d[((idx + 1) << 2) + 3] === 0 ||
+                    d[((idx - outW) << 2) + 3] === 0 ||
+                    d[((idx + outW) << 2) + 3] === 0
+                  ) {
+                    d[p + 3] = 0;
+                  }
+                }
+              }
+            }
+
+            ctx.putImageData(imgData, 0, 0);
+            frames[role][pose] = c;
+          }
+        }
+
+        this.eliteSoldierSheetFrames = frames;
+      } catch (_err) {
+        // 로드/슬라이싱 실패 시 기본 buildEliteSoldierSpriteCache() 폴백 유지
+      }
+    };
+    img.src = "./assets/soldiers/elite_soldiers_sheet.webp";
   }
 
   /**
@@ -1410,8 +1550,9 @@ export class CombatSystem {
       }
       ctx.stroke();
 
-      // 2패스: 정예 병졸 3종 오프스크린 미니 스프라이트 드로잉 (무 shadowBlur 60FPS 최적화)
-      const cache = this.eliteSoldierSprites;
+      // 2패스: 정예 병졸 3종 실제 시트 애니메이션 프레임(로딩 전 프로시저럴 폴백) 60FPS 렌더링
+      const sheetFrames = this.eliteSoldierSheetFrames;
+      const fallbackCache = this.eliteSoldierSprites;
       for (let i = 0; i < this.arrestSoldiers.length; i++) {
         const s = this.arrestSoldiers[i];
         const activeAge = s.age - (s.delay || 0);
@@ -1423,9 +1564,39 @@ export class CombatSystem {
         const tx = s.target && !s.target.dead ? s.target.x : s.aimX;
         const ty = s.target && !s.target.dead ? s.target.y : s.aimY;
         const dir = tx >= s.x ? 1 : -1;
-        const lungePx = s.swingPulse > 0 ? Math.sin(s.swingPulse * Math.PI) * (s.role === "archer" ? -4 : 9) : 0;
+        const lungePx = s.swingPulse > 0 ? Math.sin(s.swingPulse * Math.PI) * (s.role === "archer" ? -3 : 8) : 0;
 
-        const sp = cache ? cache[s.role] : null;
+        const roleFrames = sheetFrames ? sheetFrames[s.role] : null;
+        if (roleFrames) {
+          let pose = "idle";
+          if (isRushing) {
+            pose = "run";
+          } else if (s.swingPulse > 0.12) {
+            if (s.actionCount % 2 === 1) {
+              pose = s.swingPulse > 0.52 ? "attack1" : "attack2";
+            } else {
+              pose = s.swingPulse > 0.45 ? "attack2" : "attack3";
+            }
+          }
+          const frame = roleFrames[pose] || roleFrames.idle;
+          if (frame) {
+            ctx.save();
+            ctx.globalAlpha = fadeOut * 0.98;
+            // 발밑 경량 그림자
+            ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
+            ctx.beginPath();
+            ctx.ellipse(s.x + dir * lungePx, s.y + 1, 14, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.translate(s.x + dir * lungePx, s.y - rushBob);
+            if (dir < 0) ctx.scale(-1, 1);
+            ctx.drawImage(frame, -31, -58, 62, 66);
+            ctx.restore();
+            continue;
+          }
+        }
+
+        const sp = fallbackCache ? fallbackCache[s.role] : null;
         if (sp) {
           ctx.save();
           ctx.globalAlpha = fadeOut * 0.96;
