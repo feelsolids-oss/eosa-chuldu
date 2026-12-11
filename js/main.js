@@ -776,7 +776,10 @@ class EosaGame {
         this.dungeonEarnedGold += finalGold;
       }
     } else if (loot.kind === "soul") {
-      this.state.soul += loot.amount;
+      const soulMult = 1 + (this.hero.stats?.soulGainMult || 0);
+      const bonusSoul = Math.random() < (soulMult - Math.floor(soulMult)) ? 1 : 0;
+      const finalSoul = Math.max(1, Math.floor(loot.amount * soulMult) + bonusSoul);
+      this.state.soul += finalSoul;
     } else if (loot.kind === "codex" && loot.itemId) {
       this.state.codexInventory[loot.itemId] = (this.state.codexInventory[loot.itemId] || 0) + 1;
     }

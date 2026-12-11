@@ -523,6 +523,10 @@ export class Hero {
     this.maxSkillCastDur = 0.42;
     this.skillCastTimer = 0.42;
 
+    const skillLv = Math.max(1, Number(this.stats?.skillLevels?.[skillId]) || 1);
+    const skillDmgScale = 1 + (skillLv - 1) * 0.14;
+    const effectiveDmgMult = Number((def.dmgMult * skillDmgScale).toFixed(3));
+
     if (this.audioSystem) {
       if (skillId === "thunder") this.audioSystem.playThunder();
       else if (skillId === "crescent") this.audioSystem.playCrescent();
@@ -560,7 +564,7 @@ export class Hero {
           const diff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - this.aimAngle));
           if (diff <= halfArc || dist < 38) {
             combatSystem.resolveHeroAttack(this, m, {
-              dmgMult: def.dmgMult,
+              dmgMult: effectiveDmgMult,
               knockback: def.knockback,
               isSkill: true,
               hitColor: "#38E4AE"
@@ -570,7 +574,7 @@ export class Hero {
       }
     } else if (skillId === "talisman") {
       // 2. 오방 부적진: 팔괘·부적 기운 파동이 감돌며 주변 적 최대 6기에게 추적 부적 연속 사출
-      this.spawnHomingTalismans(def.maxTargets, def.dmgMult, monsters);
+      this.spawnHomingTalismans(def.maxTargets, effectiveDmgMult, monsters);
       combatSystem.spawnShockwave(this.x, this.y, 132, "#38E4AE", 0.36);
       combatSystem.spawnShockwave(this.x, this.y, 82, "#FFD166", 0.28);
       combatSystem.spawnHitSparks(this.x, this.y - 22, "#38E4AE", 10);
@@ -595,7 +599,7 @@ export class Hero {
         for (const m of inRange) {
           combatSystem.spawnLightningBolt(m.x, m.y);
           const landed = combatSystem.resolveHeroAttack(this, m, {
-            dmgMult: def.dmgMult,
+            dmgMult: effectiveDmgMult,
             knockback: 6,
             isSkill: true,
             hitColor: "#FFD166"

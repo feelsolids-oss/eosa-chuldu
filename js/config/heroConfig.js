@@ -1,7 +1,8 @@
 import {
   GUARDIAN_SPECS,
   getMapaeSpec,
-  ensureGuardianSaveState
+  ensureGuardianSaveState,
+  computeAmhaengResonance
 } from "../systems/GuardianSystem.js";
 import {
   getEquippedGearBonuses,
@@ -215,6 +216,40 @@ export function getCodexResonanceSummary(saveState, codexItems) {
 }
 
 /**
+ * 진안·전주 권역 돌파 및 도감·보스 공략에 따른 [지역 기행 공로 & 특산물 기운] 영구 보너스
+ */
+export function getTravelMeritBonuses(saveState, codexItems = []) {
+  const clearedZones = Math.max(1, (saveState.unlockedStageIndex || 0) + 1);
+  const bossKills = saveState.bossKills || {};
+  const uniqueBosses = Object.keys(bossKills).filter((k) => (bossKills[k] || 0) > 0).length;
+  const regCount = Object.values(saveState.codexRegistered || {}).filter(Boolean).length;
+
+  let title = "초임 암행어사";
+  if (clearedZones >= 18) title = "팔도 암행 대어사";
+  else if (clearedZones >= 15) title = "전라 감영 도어사";
+  else if (clearedZones >= 10) title = "마이산 수호어사";
+  else if (clearedZones >= 5) title = "진안 순찰어사";
+
+  const atk = clearedZones * 18 + uniqueBosses * 25;
+  const def = clearedZones * 4 + uniqueBosses * 6;
+  const maxHp = clearedZones * 140 + uniqueBosses * 200;
+  const goldGainMult = Number((clearedZones * 0.02 + regCount * 0.01).toFixed(4));
+  const soulGainMult = Number((clearedZones * 0.02 + uniqueBosses * 0.015).toFixed(4));
+
+  return {
+    title,
+    clearedZones,
+    uniqueBosses,
+    regCount,
+    atk,
+    def,
+    maxHp,
+    goldGainMult,
+    soulGainMult
+  };
+}
+
+/**
  * 최종 유효 스탯 합산 공식 (베이스 + 레벨 + 단련 + 도감 + 마패 5단계 + 수호령 + 장착 장비 4부위×슬롯강화 + 주막 음식 + 피버)
  */
 export function getEffectiveStats(saveState, codexItems, isFever = false, activeBuffs = {}, accDebuff = 0) {
@@ -228,14 +263,24 @@ export function getEffectiveStats(saveState, codexItems, isFever = false, active
   const mapaeSpec = getMapaeSpec(saveState.tier || 1);
   const mb = mapaeSpec.bonuses;
 
-  // 장착 수호령 패시브 & 레벨 보너스
+  // 장착 수호령 패시브 & 레벨·각성 보너스 + 도술 승급 기초 공격력 + 암행 공명 + 기행 공로
   const eqId = saveState.guardians.equippedId || "guardian_hipmang";
   const gSpec = GUARDIAN_SPECS[eqId] || GUARDIAN_SPECS.guardian_hipmang;
   const gLv = saveState.guardians.levels[eqId] || 1;
   const gPassive = gSpec.passive;
-  const guardianLvAtk = (gLv - 1) * 3;
+  const totalGuardAwk =
+    (saveState.guardians.awakening?.guardian_hipmang || 0) +
+    (saveState.guardians.awakening?.guardian_hyobi || 0);
+  const guardianLvAtk = (gLv - 1) * 5 + totalGuardAwk * 28;
+  const guardianAwkHp = totalGuardAwk * 120;
 
-  // 장착 장비 4부위 스탯 × 슬롯 강화 배율(+1당 주스탯 +8%) 합산 & 마이산 봉인탑 영구 각인 패시브
+  const skLv = saveState.skillLevels || { crescent: 1, talisman: 1, thunder: 1 };
+  const skillLvAtk = ((skLv.crescent || 1) - 1 + (skLv.talisman || 1) - 1 + (skLv.thunder || 1) - 1) * 12;
+
+  const amhaengResonance = computeAmhaengResonance(saveState);
+  const travelMerit = getTravelMeritBonuses(saveState, codexItems);
+
+  // 장착 장비 4부위 스탯 × 슬롯 강화 배율(+1당 주스탯 +8%) + 세트 시너지 합산 & 마이산 봉인탑 영구 각인 패시브
   const gear = getEquippedGearBonuses(saveState);
   const towerPassive = getTowerPassiveBonuses(saveState);
 
@@ -289,14 +334,15 @@ export function getEffectiveStats(saveState, codexItems, isFever = false, active
   const feverAspdMult = isFever ? HERO_CONFIG.mapaeSystem.feverBuffs.atkSpeedMult : 1.0;
   const feverMoveMult = isFever ? HERO_CONFIG.mapaeSystem.feverBuffs.moveSpeedMult : 1.0;
 
-  const maxHp = Math.round(base.maxHp + lvHp + upgHp + codexHp + gear.maxHp + towerPassive.maxHp);
-  const rawAtk = base.atk + lvAtk + upgAtk + codexAtk + mb.atkFlat + guardianLvAtk + gear.atk + towerPassive.atk;
-  const atk = Math.round(rawAtk * (1 + gPassive.atkMult) * foodAtkMult);
+  const rawHp = base.maxHp + lvHp + upgHp + codexHp + gear.maxHp + towerPassive.maxHp + guardianAwkHp + travelMerit.maxHp;
+  const maxHp = Math.round(rawHp * (1 + amhaengResonance.hpMult));
+  const rawAtk = base.atk + lvAtk + upgAtk + codexAtk + mb.atkFlat + guardianLvAtk + skillLvAtk + gear.atk + towerPassive.atk + travelMerit.atk;
+  const atk = Math.round(rawAtk * (1 + gPassive.atkMult + amhaengResonance.atkMult) * foodAtkMult);
 
   const accuracy = Math.max(
     10,
     Math.round(
-      base.accuracy + lvAcc + upgAcc + codexAcc + mb.accFlat + gPassive.accFlat + gear.accuracy + towerPassive.accuracy + foodAcc - (accDebuff || 0)
+      base.accuracy + lvAcc + upgAcc + codexAcc + mb.accFlat + gPassive.accFlat + gear.accuracy + towerPassive.accuracy + amhaengResonance.accFlat + foodAcc - (accDebuff || 0)
     )
   );
 
@@ -308,10 +354,11 @@ export function getEffectiveStats(saveState, codexItems, isFever = false, active
     0.88,
     Number((base.critRate + upgCritRate + codexCrit + mb.critRateAdd + gPassive.critRateAdd + gear.critRateAdd).toFixed(3))
   );
-  const critDamage = Number((base.critDamage + upgCritDmg + mb.critDmgAdd + gear.critDmgAdd).toFixed(2));
-  const def = codexDef + gear.def;
+  const critDamage = Number((base.critDamage + upgCritDmg + mb.critDmgAdd + gear.critDmgAdd + amhaengResonance.critDmgAdd).toFixed(2));
+  const def = codexDef + gear.def + travelMerit.def;
   const bossDmgMult = Number(((gear.bossDmgMult || 0) + codexResonance.bossDmgBonus + towerPassive.bossDmgMult).toFixed(4));
-  const goldGainMult = Number((gear.goldGainMult || 0).toFixed(4));
+  const goldGainMult = Number(((gear.goldGainMult || 0) + travelMerit.goldGainMult).toFixed(4));
+  const soulGainMult = Number((travelMerit.soulGainMult || 0).toFixed(4));
   const skillCdMult = Math.min(0.35, Number((gear.skillCdMult || 0).toFixed(4)));
 
   const combatPower = Math.round(
@@ -335,7 +382,11 @@ export function getEffectiveStats(saveState, codexItems, isFever = false, active
     def,
     bossDmgMult,
     goldGainMult,
+    soulGainMult,
     skillCdMult,
+    skillLevels: { ...skLv },
+    amhaengResonance,
+    travelMerit,
     combatPower,
     comboRangeMult: mb.comboRangeMult || 1.0,
     piercingWave3rd: Boolean(mb.piercingWave3rd),

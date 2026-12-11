@@ -7,7 +7,8 @@ import {
   CODEX_STAR_MAX,
   getCodexStarMult,
   getCodexStarUpgradeCost,
-  getCodexResonanceSummary
+  getCodexResonanceSummary,
+  getTravelMeritBonuses
 } from "../config/heroConfig.js";
 import {
   STAGES,
@@ -20,7 +21,13 @@ import {
   MAPAE_PROMOTION_SPECS,
   GUARDIAN_SPECS,
   GUARDIAN_MAX_LEVEL,
+  GUARDIAN_MAX_AWAKENING,
+  TAOIST_SKILL_MAX_LEVEL,
+  TAOIST_SKILL_META,
   getGuardianLevelUpCost,
+  getGuardianAwakeningCost,
+  getTaoistSkillUpgradeCost,
+  computeAmhaengResonance,
   getMapaeSpec
 } from "./GuardianSystem.js";
 import {
@@ -1382,8 +1389,9 @@ export class UiSystem {
     const curStage = STAGES[st.stageIndex] || STAGES[0];
     const myCp = computeUnifiedCombatPower(this.game.hero?.stats, st.tier || 1);
 
-    // 1. 현재 순찰 지역 한지 요약서(암행일지 표지 카드)
+    // 1. 현재 순찰 지역 한지 요약서(암행일지 표지 카드) + 지역 기행 공로 보너스
     const curMobs = (curStage.monsters || []).map((m) => m.name).join(" · ");
+    const merit = getTravelMeritBonuses(st, CODEX_ITEMS);
     this.el.regionGuideCurrent.innerHTML = `
       <div class="rg-current-card">
         <div class="rg-hanji-inner">
@@ -1391,6 +1399,7 @@ export class UiSystem {
             <div class="rg-current-badges">
               <span class="rg-seal-pill">巡察中</span>
               <span class="rg-chapter-pill">${this.escapeHtml(curStage.chapterLabel || curStage.chapter || "진안고원")}</span>
+              <span class="rg-chapter-pill">🏅 칭호: ${this.escapeHtml(merit.title)}</span>
             </div>
             <span class="rg-progress-pill">관문 해금 ${unlockedMax + 1} / ${STAGES.length}</span>
           </div>
@@ -1399,6 +1408,7 @@ export class UiSystem {
           <div class="rg-ink-divider"></div>
           <p class="rg-lore-text">${this.escapeHtml(curStage.loreSummary || "")}</p>
           <div class="rg-meta-box">
+            <div class="rg-meta-row"><span class="rg-meta-label">기행 공로</span><span class="rg-meta-val" style="color:#146c5c; font-weight:800;">공격 +${merit.atk.toLocaleString()} · 방어 +${merit.def} · 체력 +${merit.maxHp.toLocaleString()} · 엽전 +${(merit.goldGainMult * 100).toFixed(0)}% · 혼불 +${(merit.soulGainMult * 100).toFixed(0)}%</span></div>
             <div class="rg-meta-row"><span class="rg-meta-label">출현 사유</span><span class="rg-meta-val">${this.escapeHtml(curStage.monsterReason || "")}</span></div>
             <div class="rg-meta-row"><span class="rg-meta-label">출몰 괴이</span><span class="rg-meta-val">${this.escapeHtml(curMobs)}</span></div>
             <div class="rg-meta-row"><span class="rg-meta-label">관문 수괴</span><span class="rg-meta-val rg-boss-ink">${this.escapeHtml(curStage.boss?.name || "")}${curStage.boss?.titleTag ? ` — ${this.escapeHtml(curStage.boss.titleTag)}` : ""}</span></div>
@@ -1839,10 +1849,14 @@ export class UiSystem {
       this.el.btnDismantleLow.disabled = eq.inventory.length === 0;
     }
 
-    // 0. 착용창 총괄 전투력 및 주요 스탯 기여도 요약 바
+    // 0. 착용창 총괄 전투력, 주요 스탯 기여도 및 4부위 착용 세트 시너지 요약 바
     if (this.el.equipPowerSummary) {
       const sum = getEquippedPowerSummary(st);
       const b = sum.bonuses;
+      const syn = b.setSynergy || { activeEffects: [] };
+      const synHtml = syn.activeEffects.length > 0
+        ? `<div class="equip-sum-pills" style="margin-top:6px;">${syn.activeEffects.map((e) => `<span class="equip-sum-pill gold">✨ ${e}</span>`).join("")}</div>`
+        : `<div style="margin-top:5px; font-size:11px; color:#94a3b8;">💡 2부위/4부위·전부위 영웅/전설·T5/T6 착용 시 추가 세트 시너지가 발동합니다.</div>`;
       this.el.equipPowerSummary.innerHTML = `
         <div class="equip-sum-top">
           <div>
@@ -1854,12 +1868,14 @@ export class UiSystem {
         <div class="equip-sum-pills">
           <span class="equip-sum-pill">공격 +${b.atk.toLocaleString()}</span>
           <span class="equip-sum-pill">체력 +${b.maxHp.toLocaleString()}</span>
+          <span class="equip-sum-pill">방어 +${b.def}</span>
           <span class="equip-sum-pill">명중 +${b.accuracy}</span>
           <span class="equip-sum-pill">공속 +${(b.atkSpeedMult * 100).toFixed(1)}%</span>
           <span class="equip-sum-pill">치확 +${(b.critRateAdd * 100).toFixed(1)}%</span>
           <span class="equip-sum-pill">치피 +${(b.critDmgAdd * 100).toFixed(1)}%</span>
           <span class="equip-sum-pill gold">엽전 +${(b.goldGainMult * 100).toFixed(1)}%</span>
         </div>
+        ${synHtml}
       `;
     }
 
@@ -1944,7 +1960,7 @@ export class UiSystem {
         <div class="equip-stat-list">${statLinesHtml}</div>
         <div class="equip-slot-actions">
           <button class="gold-btn small" data-enh-slot="${slotId}" ${canEnh ? "" : "disabled"}>
-            ${isMax ? "슬롯 최대 (+20)" : `슬롯 +${slotLv + 1} (💎${cost.stones} · 🪙${cost.gold.toLocaleString()})`}
+            ${isMax ? `슬롯 최대 (+${SLOT_ENHANCE_MAX})` : `슬롯 +${slotLv + 1} (💎${cost.stones} · 🪙${cost.gold.toLocaleString()})`}
           </button>
           ${reforgeBtnHtml}
         </div>
@@ -2274,7 +2290,47 @@ export class UiSystem {
     if (isMapaeTab) {
       const curTier = st.tier || 1;
       const promo = gs.checkNextPromotionStatus();
-      let html = `<div class="mapae-tier-list">`;
+      const res = computeAmhaengResonance(st);
+      const skLvs = st.skillLevels || { crescent: 1, talisman: 1, thunder: 1 };
+      const stonesOwned = st.equipment?.enhanceStones || 0;
+
+      // 0. 암행 공명 (마패·수호령·도술·장비 균형 육성 보너스) & 도술 3종 승급 카드
+      let skillCardsHtml = "";
+      for (const sm of TAOIST_SKILL_META) {
+        const lv = skLvs[sm.id] || 1;
+        const isMaxSk = lv >= TAOIST_SKILL_MAX_LEVEL;
+        const cost = getTaoistSkillUpgradeCost(lv);
+        const canUp = !isMaxSk && st.gold >= cost.gold && st.soul >= cost.soul && stonesOwned >= cost.stones;
+        const costText = `${cost.gold.toLocaleString()}🪙 · ${cost.soul}🔥${cost.stones > 0 ? ` · ${cost.stones}💎` : ""}`;
+        skillCardsHtml += `
+          <div class="mapae-tier-row" style="padding:8px 10px;">
+            <div>
+              <div class="item-title">${sm.emoji} ${sm.name} <span style="color:#38E4AE;">Lv.${lv} / ${TAOIST_SKILL_MAX_LEVEL}</span></div>
+              <div class="item-desc">${sm.desc} (현재 위력 +${(lv - 1) * 14}% · 공격력 +${(lv - 1) * 12})</div>
+            </div>
+            <div>
+              <button class="gold-btn small" data-up-taoist="${sm.id}" ${canUp ? "" : "disabled"}>
+                ${isMaxSk ? "최대 승급" : `승급 (${costText})`}
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      let html = `
+        <div class="promo-card" style="margin-bottom:12px; border-color:rgba(56,228,174,0.55); flex-direction:column; align-items:stretch; gap:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <strong style="color:#FFD166;">⚡ 암행 공명 Lv.${res.level} (균형 육성 기세 +${res.balanceBonus}점)</strong>
+            <span class="stat-pill acc-pill">공명 점수 ${res.effectiveScore} / ${res.nextThreshold}</span>
+          </div>
+          <div class="item-stat-highlight">공격력 +${(res.atkMult * 100).toFixed(1)}% · 체력 +${(res.hpMult * 100).toFixed(1)}% · 명중 +${res.accFlat} · 치명피해 +${(res.critDmgAdd * 100).toFixed(0)}%</div>
+          <div class="item-desc">마패(${res.pillars.mapaeScore}) · 수호령(${res.pillars.guardianScore}) · 도술(${res.pillars.skillScore}) · 장비슬롯(${res.pillars.slotScore}) 4축을 고르게 올릴수록 추가 공명 점수가 가산됩니다.</div>
+        </div>
+        <h3 class="section-heading" style="margin-bottom:8px;">✨ 어사 도술 3종 승급 (위력 +14%/Lv · 기초 공격력 +12/Lv)</h3>
+        <div class="mapae-tier-list" style="margin-bottom:14px;">${skillCardsHtml}</div>
+        <h3 class="section-heading" style="margin-bottom:8px;">🎖️ 마패 5단계 품계 승급</h3>
+        <div class="mapae-tier-list">
+      `;
 
       for (const spec of MAPAE_PROMOTION_SPECS) {
         const isCurrent = spec.tier === curTier;
@@ -2331,6 +2387,13 @@ export class UiSystem {
           this.renderGuardianModal();
         });
       }
+      this.el.gtabPanelMapae.querySelectorAll("[data-up-taoist]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (gs.upgradeTaoistSkill(btn.dataset.upTaoist)) {
+            this.renderGuardianModal();
+          }
+        });
+      });
     } else {
       if (st.guardians.hyobiNewlyUnlocked) {
         st.guardians.hyobiNewlyUnlocked = false;
@@ -2344,9 +2407,14 @@ export class UiSystem {
         const unlocked = Boolean(st.guardians.unlocked[spec.id]);
         const equipped = st.guardians.equippedId === spec.id;
         const lv = st.guardians.levels[spec.id] || 1;
+        const awk = st.guardians.awakening?.[spec.id] || 0;
         const isMaxLv = lv >= GUARDIAN_MAX_LEVEL;
+        const isMaxAwk = awk >= GUARDIAN_MAX_AWAKENING;
         const lvCost = getGuardianLevelUpCost(lv);
+        const awkCost = getGuardianAwakeningCost(awk);
+        const stonesOwned = st.equipment?.enhanceStones || 0;
         const canLvUp = unlocked && !isMaxLv && st.soul >= lvCost;
+        const canAwk = unlocked && !isMaxAwk && st.soul >= awkCost.soul && st.gold >= awkCost.gold && stonesOwned >= awkCost.stones;
         const canSoulUnlock = !unlocked && spec.unlockSoulCost > 0 && st.soul >= spec.unlockSoulCost;
 
         const card = document.createElement("div");
@@ -2355,12 +2423,15 @@ export class UiSystem {
         let btnRowHtml = "";
         if (unlocked) {
           btnRowHtml = `
-            <div class="guardian-btn-row">
+            <div class="guardian-btn-row" style="flex-wrap:wrap; gap:6px;">
               <button class="gold-btn" data-equip-g="${spec.id}" ${equipped ? "disabled" : ""}>
                 ${equipped ? "✓ 동행 장착 중" : "동행 교체"}
               </button>
               <button class="sub-btn" data-lvup-g="${spec.id}" ${canLvUp ? "" : "disabled"}>
-                ${isMaxLv ? "최대 레벨 (Lv.20)" : `영력 강화 (🔥 ${lvCost})`}
+                ${isMaxLv ? `최대 레벨 (Lv.${GUARDIAN_MAX_LEVEL})` : `영력 강화 (🔥 ${lvCost})`}
+              </button>
+              <button class="sub-btn" style="border-color:rgba(255,209,102,0.55); color:#FFD166;" data-awk-g="${spec.id}" ${canAwk ? "" : "disabled"}>
+                ${isMaxAwk ? `각성 최대 (★${GUARDIAN_MAX_AWAKENING})` : `🌟 각성 ★${awk + 1} (🔥${awkCost.soul} · 💎${awkCost.stones} · 🪙${awkCost.gold.toLocaleString()})`}
               </button>
             </div>
           `;
@@ -2381,7 +2452,7 @@ export class UiSystem {
               <canvas width="72" height="72" data-g-canvas="${spec.spriteKey}"></canvas>
             </div>
             <div>
-              <div class="item-title">${spec.name} <span style="color:#FFD166">Lv.${lv}</span></div>
+              <div class="item-title">${spec.name} <span style="color:#FFD166">Lv.${lv}</span> <span style="color:#38E4AE">★${awk}</span></div>
               <div class="item-desc">${spec.title}</div>
               <div class="item-stat-highlight">장착 패시브: ${spec.passiveText}</div>
             </div>
@@ -2420,6 +2491,15 @@ export class UiSystem {
           btnLvUp.addEventListener("click", () => {
             gs.levelUpGuardian(spec.id);
             this.renderGuardianModal();
+          });
+        }
+
+        const btnAwk = card.querySelector(`[data-awk-g="${spec.id}"]`);
+        if (btnAwk) {
+          btnAwk.addEventListener("click", () => {
+            if (gs.awakenGuardian(spec.id)) {
+              this.renderGuardianModal();
+            }
           });
         }
 

@@ -180,10 +180,81 @@ export const GUARDIAN_SPECS = {
   }
 };
 
-export const GUARDIAN_MAX_LEVEL = 20;
+export const GUARDIAN_MAX_LEVEL = 30;
+export const GUARDIAN_MAX_AWAKENING = 5;
+export const TAOIST_SKILL_MAX_LEVEL = 15;
+
+export const TAOIST_SKILL_META = [
+  { id: "crescent", name: "청염 반월참", emoji: "🌙", desc: "전방 초승달 검기 위력 +14%/Lv · 기초 공격력 +12/Lv" },
+  { id: "talisman", name: "오방 부적진", emoji: "📜", desc: "추적 부적 위력 +14%/Lv · 기초 공격력 +12/Lv" },
+  { id: "thunder", name: "천벌 사인뢰", emoji: "⚡", desc: "황금 낙뢰 위력 +14%/Lv · 기초 공격력 +12/Lv" }
+];
 
 export function getGuardianLevelUpCost(currentLv) {
   return Math.floor(10 + (currentLv - 1) * 6);
+}
+
+export function getGuardianAwakeningCost(currentAwk) {
+  const step = Math.max(0, Number(currentAwk) || 0) + 1;
+  return {
+    soul: 35 * step,
+    stones: 12 * step,
+    gold: 4000 * step
+  };
+}
+
+export function getTaoistSkillUpgradeCost(currentLv) {
+  const lv = Math.max(1, Number(currentLv) || 1);
+  return {
+    gold: Math.floor(900 * Math.pow(1.42, lv - 1)),
+    soul: Math.floor(8 + (lv - 1) * 6),
+    stones: lv >= 5 ? (lv - 3) * 3 : 0
+  };
+}
+
+/**
+ * 보유 수호령 + 마패 품계 + 도술 승급 + 장착 4부위 슬롯 강화의 균형 육성에 따른 [암행 공명] 보너스 산출
+ */
+export function computeAmhaengResonance(saveState) {
+  ensureGuardianSaveState(saveState);
+  const g = saveState.guardians;
+  const sk = saveState.skillLevels;
+  const sl = saveState.equipment?.slotLevels || { weapon: 0, armor: 0, hat: 0, accessory: 0 };
+
+  const mapaeScore = ((saveState.tier || 1) - 1) * 18;
+  const guardianScore =
+    ((g.levels.guardian_hipmang || 1) - 1) * 2 +
+    ((g.unlocked.guardian_hyobi ? (g.levels.guardian_hyobi || 1) : 0)) * 2 +
+    ((g.awakening.guardian_hipmang || 0) + (g.awakening.guardian_hyobi || 0)) * 14;
+  const skillScore =
+    ((sk.crescent || 1) - 1 + (sk.talisman || 1) - 1 + (sk.thunder || 1) - 1) * 4;
+  const slotAvg = ((sl.weapon || 0) + (sl.armor || 0) + (sl.hat || 0) + (sl.accessory || 0)) / 4;
+  const slotScore = Math.round(slotAvg * 4);
+
+  const pillars = [mapaeScore, guardianScore, skillScore, slotScore];
+  const totalScore = pillars.reduce((a, b) => a + b, 0);
+  const minPillar = Math.min(...pillars);
+  // 4개 성장 축을 고르게 육성할수록 균형 보너스 가산
+  const balanceBonus = Math.round(minPillar * 0.85);
+  const effectiveScore = totalScore + balanceBonus;
+
+  const level = Math.min(20, Math.floor(effectiveScore / 22));
+  const atkMult = Number((level * 0.035).toFixed(3)); // 최대 +70%
+  const hpMult = Number((level * 0.03).toFixed(3));   // 최대 +60%
+  const accFlat = level * 4;                          // 최대 +80
+  const critDmgAdd = Number((level * 0.03).toFixed(2)); // 최대 +60%
+
+  return {
+    level,
+    effectiveScore,
+    nextThreshold: (level + 1) * 22,
+    balanceBonus,
+    pillars: { mapaeScore, guardianScore, skillScore, slotScore },
+    atkMult,
+    hpMult,
+    accFlat,
+    critDmgAdd
+  };
 }
 
 export function getMapaeSpec(tier) {
@@ -212,6 +283,19 @@ export function ensureGuardianSaveState(saveState) {
   } else {
     g.levels.guardian_hipmang = Math.max(1, Math.min(GUARDIAN_MAX_LEVEL, Number(g.levels.guardian_hipmang) || 1));
     g.levels.guardian_hyobi = Math.max(1, Math.min(GUARDIAN_MAX_LEVEL, Number(g.levels.guardian_hyobi) || 1));
+  }
+  if (!g.awakening || typeof g.awakening !== "object") {
+    g.awakening = { guardian_hipmang: 0, guardian_hyobi: 0 };
+  } else {
+    g.awakening.guardian_hipmang = Math.max(0, Math.min(GUARDIAN_MAX_AWAKENING, Number(g.awakening.guardian_hipmang) || 0));
+    g.awakening.guardian_hyobi = Math.max(0, Math.min(GUARDIAN_MAX_AWAKENING, Number(g.awakening.guardian_hyobi) || 0));
+  }
+  if (!saveState.skillLevels || typeof saveState.skillLevels !== "object") {
+    saveState.skillLevels = { crescent: 1, talisman: 1, thunder: 1 };
+  } else {
+    for (const k of ["crescent", "talisman", "thunder"]) {
+      saveState.skillLevels[k] = Math.max(1, Math.min(TAOIST_SKILL_MAX_LEVEL, Number(saveState.skillLevels[k]) || 1));
+    }
   }
   if (!g.equippedId || !GUARDIAN_SPECS[g.equippedId] || !g.unlocked[g.equippedId]) {
     g.equippedId = "guardian_hipmang";
@@ -428,6 +512,57 @@ export class GuardianSystem {
     return true;
   }
 
+  /**
+   * 수호령 각성 승급 (★1 ~ ★5: 기초 공격력 +28, 체력 +120, 수호령 연계 피해 +12%)
+   */
+  awakenGuardian(guardianId) {
+    const st = this.game.state;
+    if (!st.guardians.unlocked[guardianId]) return false;
+    const curAwk = st.guardians.awakening?.[guardianId] || 0;
+    if (curAwk >= GUARDIAN_MAX_AWAKENING) return false;
+
+    const cost = getGuardianAwakeningCost(curAwk);
+    const stones = st.equipment?.enhanceStones || 0;
+    if (st.soul < cost.soul || st.gold < cost.gold || stones < cost.stones) return false;
+
+    st.soul -= cost.soul;
+    st.gold -= cost.gold;
+    st.equipment.enhanceStones -= cost.stones;
+    st.guardians.awakening[guardianId] = curAwk + 1;
+
+    this.game.recalculateHeroStats(true);
+    this.game.saveGame();
+    this.game.combat.spawnShockwave(this.x, this.y, 145, "#FFD166", 0.38);
+    this.game.ui.showToast(`🌟 [${GUARDIAN_SPECS[guardianId].name}] 각성 ★${curAwk + 1} 달성! 연계 피해 & 암행 공명이 상승했습니다!`);
+    return true;
+  }
+
+  /**
+   * 도술 3종(청염 반월참 / 오방 부적진 / 천벌 사인뢰) 단계 승급
+   */
+  upgradeTaoistSkill(skillId) {
+    const st = this.game.state;
+    if (!st.skillLevels || typeof st.skillLevels[skillId] !== "number") return false;
+    const curLv = st.skillLevels[skillId];
+    if (curLv >= TAOIST_SKILL_MAX_LEVEL) return false;
+
+    const cost = getTaoistSkillUpgradeCost(curLv);
+    const stones = st.equipment?.enhanceStones || 0;
+    if (st.gold < cost.gold || st.soul < cost.soul || stones < cost.stones) return false;
+
+    st.gold -= cost.gold;
+    st.soul -= cost.soul;
+    if (cost.stones > 0) st.equipment.enhanceStones -= cost.stones;
+    st.skillLevels[skillId] = curLv + 1;
+
+    this.game.recalculateHeroStats(true);
+    this.game.saveGame();
+    const meta = TAOIST_SKILL_META.find((m) => m.id === skillId);
+    this.game.combat.spawnShockwave(this.game.hero.x, this.game.hero.y, 120, "#38E4AE", 0.3);
+    this.game.ui.showToast(`✨ [${meta ? meta.name : skillId}] Lv.${curLv + 1} 도술 승급 완료!`);
+    return true;
+  }
+
   snapNearHero() {
     const hero = this.game.hero;
     this.x = hero.x - 42;
@@ -439,7 +574,8 @@ export class GuardianSystem {
    */
   onFeverTriggered(arrestedTargets = []) {
     const spec = this.getEquippedSpec();
-    const lvBonusMult = 1 + (this.getEquippedLevel() - 1) * 0.05;
+    const awkLv = this.game.state.guardians?.awakening?.[spec.id] || 0;
+    const lvBonusMult = 1 + (this.getEquippedLevel() - 1) * 0.05 + awkLv * 0.12;
     this.priorityArrestTargets = Array.isArray(arrestedTargets) ? arrestedTargets.slice() : [];
 
     if (spec.id === "guardian_hyobi") {
@@ -534,7 +670,8 @@ export class GuardianSystem {
     const monsters = this.game.monsters;
     const combat = this.game.combat;
     const spec = this.getEquippedSpec();
-    const lvBonusMult = 1 + (this.getEquippedLevel() - 1) * 0.05;
+    const awkLv = this.game.state.guardians?.awakening?.[spec.id] || 0;
+    const lvBonusMult = 1 + (this.getEquippedLevel() - 1) * 0.05 + awkLv * 0.12;
 
     // 1. 5단계 옥마패 관통 검기 업데이트
     for (let i = this.piercingWaves.length - 1; i >= 0; i--) {

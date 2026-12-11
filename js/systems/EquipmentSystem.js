@@ -121,7 +121,7 @@ export const EQUIP_RARITIES = {
   }
 };
 
-export const SLOT_ENHANCE_MAX = 20;
+export const SLOT_ENHANCE_MAX = 30;
 export const SLOT_ENHANCE_PER_LV = 0.08; // +1당 주스탯 +8% 증폭
 export const MAX_EQUIP_INVENTORY = 24;
 
@@ -226,10 +226,10 @@ export function getSubStatRangeForItem(def, tier = 1, rarityKey = "rare") {
   };
 }
 
-export function rollSingleSubStat(key, tier, rarityKey) {
+export function rollSingleSubStat(key, tier, rarityKey, minRatio = 0) {
   const def = SUBSTAT_DEFS[key];
   const range = getSubStatRangeForItem(def, tier, rarityKey);
-  const ratio = Math.random();
+  const ratio = minRatio + Math.random() * (1 - minRatio);
   const raw = range.min + (range.max - range.min) * ratio;
   const value = def.decimals === 0 ? Math.round(raw) : Number(raw.toFixed(1));
   const pctOfMax = range.max > 0 ? value / range.max : 0;
@@ -245,19 +245,23 @@ export function rollSingleSubStat(key, tier, rarityKey) {
   };
 }
 
-export function rollSubStatsForItem(tier, rarityKey, keptLocked = []) {
+export function rollSubStatsForItem(tier, rarityKey, keptLocked = [], isReforge = false) {
   const targetCount = RARITY_SUBSTAT_COUNT[rarityKey] || 0;
   if (targetCount <= 0) return [];
 
   const usedKeys = new Set(keptLocked.map((s) => s.key));
   const result = keptLocked.map((s) => ({ ...s }));
+  let guaranteedHighDone = false;
 
   while (result.length < targetCount) {
     const candidates = SUBSTAT_KEYS.filter((k) => !usedKeys.has(k));
     if (candidates.length === 0) break;
     const pick = candidates[Math.floor(Math.random() * candidates.length)];
     usedKeys.add(pick);
-    result.push(rollSingleSubStat(pick, tier, rarityKey));
+    // T5/T6 재연마 시 최소 1줄은 상위 55% 이상 수치 보장(파밍/재연마 효율 개선)
+    const minRatio = isReforge && Number(tier) >= 5 && !guaranteedHighDone ? 0.55 : (isReforge ? 0.20 : 0);
+    guaranteedHighDone = true;
+    result.push(rollSingleSubStat(pick, tier, rarityKey, minRatio));
   }
   return result;
 }
@@ -423,7 +427,95 @@ export function getEquippedGearBonuses(saveState) {
   totals.skillCdMult = Math.min(0.35, Number(totals.skillCdMult.toFixed(4)));
   totals.bossDmgMult = Number(totals.bossDmgMult.toFixed(4));
   totals.goldGainMult = Number(totals.goldGainMult.toFixed(4));
+
+  // 4부위 착용 세트/조합 시너지 반영
+  const synergy = getEquipmentSetSynergy(saveState);
+  totals.atk = Math.round((totals.atk + synergy.atkFlat) * (1 + synergy.atkPct));
+  totals.maxHp += synergy.maxHpFlat;
+  totals.def += synergy.defFlat;
+  totals.accuracy += synergy.accFlat;
+  totals.critRateAdd += synergy.critRateAdd;
+  totals.critDmgAdd += synergy.critDmgAdd;
+  totals.bossDmgMult = Number((totals.bossDmgMult + synergy.bossDmgMult).toFixed(4));
+  totals.setSynergy = synergy;
+
   return totals;
+}
+
+/**
+ * 4부위 착용 장비 조합·등급·상위 티어(T5/T6) 세트 시너지 계산
+ */
+export function getEquipmentSetSynergy(saveState) {
+  ensureEquipmentSaveState(saveState);
+  const eq = saveState.equipment;
+  const items = EQUIP_SLOT_ORDER.map((s) => eq.equipped[s]).filter(Boolean);
+  const count = items.length;
+
+  const activeEffects = [];
+  let atkPct = 0;
+  let atkFlat = 0;
+  let maxHpFlat = 0;
+  let defFlat = 0;
+  let accFlat = 0;
+  let critRateAdd = 0;
+  let critDmgAdd = 0;
+  let bossDmgMult = 0;
+
+  if (count >= 2) {
+    atkPct += 0.05;
+    defFlat += 8;
+    maxHpFlat += 180;
+    activeEffects.push("2부위 무장: 공+5% · 방+8 · 체+180");
+  }
+  if (count >= 4) {
+    atkPct += 0.08;
+    defFlat += 16;
+    maxHpFlat += 380;
+    critRateAdd += 0.04;
+    critDmgAdd += 0.18;
+    activeEffects.push("4부위 완전 무장: 공+8% · 방+16 · 체+380 · 치확+4% · 치피+18%");
+  }
+
+  if (count === 4) {
+    const allLegend = items.every((it) => it.rarity === "legendary");
+    const allEpicUp = items.every((it) => it.rarity === "epic" || it.rarity === "legendary");
+    if (allLegend) {
+      atkPct += 0.16;
+      accFlat += 35;
+      critDmgAdd += 0.32;
+      activeEffects.push("전부위 전설 공명: 공+16% · 명중+35 · 치피+32%");
+    } else if (allEpicUp) {
+      atkPct += 0.08;
+      accFlat += 18;
+      critDmgAdd += 0.15;
+      activeEffects.push("전부위 영웅+ 공명: 공+8% · 명중+18 · 치피+15%");
+    }
+
+    const allT6 = items.every((it) => (it.tier || 1) >= 6);
+    const allT5Up = items.every((it) => (it.tier || 1) >= 5);
+    if (allT6) {
+      atkPct += 0.25;
+      bossDmgMult += 0.22;
+      activeEffects.push("T6 왕실 암행 신기 세트: 공+25% · 수괴피해+22%");
+    } else if (allT5Up) {
+      atkPct += 0.14;
+      bossDmgMult += 0.12;
+      activeEffects.push("T5+ 어사 정예 세트: 공+14% · 수괴피해+12%");
+    }
+  }
+
+  return {
+    equippedCount: count,
+    activeEffects,
+    atkPct: Number(atkPct.toFixed(3)),
+    atkFlat,
+    maxHpFlat,
+    defFlat,
+    accFlat,
+    critRateAdd: Number(critRateAdd.toFixed(3)),
+    critDmgAdd: Number(critDmgAdd.toFixed(3)),
+    bossDmgMult: Number(bossDmgMult.toFixed(3))
+  };
 }
 
 /**
@@ -1092,9 +1184,10 @@ export class EquipmentSystem {
     this.game.state.soul -= soul;
     this.game.state.gold -= gold;
 
-    // 잠긴 줄의 위치와 키를 유지하면서 잠기지 않은 줄만 새 옵션으로 재추첨 (중복 키 금지)
+    // 잠긴 줄의 위치와 키를 유지하면서 잠기지 않은 줄만 새 옵션으로 재추첨 (중복 키 금지, T5/T6 재연마 효율 보정)
     const usedKeys = new Set(item.subStats.filter((s) => s.locked).map((s) => s.key));
     let hasMaxGrade = false;
+    let firstUnlockedRolled = false;
 
     for (let i = 0; i < item.subStats.length; i++) {
       if (item.subStats[i].locked) continue;
@@ -1102,7 +1195,9 @@ export class EquipmentSystem {
       if (candidates.length === 0) continue;
       const pick = candidates[Math.floor(Math.random() * candidates.length)];
       usedKeys.add(pick);
-      const rolled = rollSingleSubStat(pick, item.tier || 1, item.rarity);
+      const minRatio = (item.tier || 1) >= 5 && !firstUnlockedRolled ? 0.55 : 0.22;
+      firstUnlockedRolled = true;
+      const rolled = rollSingleSubStat(pick, item.tier || 1, item.rarity, minRatio);
       if (rolled.grade === "max") hasMaxGrade = true;
       item.subStats[i] = rolled;
     }
