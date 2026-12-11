@@ -921,17 +921,49 @@ export class OpeningSceneSystem {
 
   // ===== 사냥터 진입·이동 수묵 운무 전환 (0.35초 닫힘 -> 지형 교체 -> 0.35초 열림) & 관문 족자 배너 =====
 
+  forceHideInkMistTransition() {
+    if (this._transitionFailsafeTimer) {
+      clearTimeout(this._transitionFailsafeTimer);
+      this._transitionFailsafeTimer = null;
+    }
+    const layer = this.el?.inkMistTransition;
+    if (layer) {
+      layer.classList.remove("active", "closing", "opening");
+    }
+    this.isTransitioning = false;
+  }
+
   playInkMistTransition(onMidpoint, onComplete) {
-    const layer = this.el.inkMistTransition;
+    if (this.isTransitioning) return;
+    const layer = this.el?.inkMistTransition;
     if (!layer) {
-      if (typeof onMidpoint === "function") onMidpoint();
-      if (typeof onComplete === "function") onComplete();
+      try {
+        if (typeof onMidpoint === "function") onMidpoint();
+      } catch (err) {
+        console.error("[InkMist] midpoint error:", err);
+      } finally {
+        try {
+          if (typeof onComplete === "function") onComplete();
+        } catch (err2) {
+          console.error("[InkMist] complete error:", err2);
+        }
+      }
       return;
     }
 
     this.isTransitioning = true;
-    if (this.game.audioSystem) {
-      this.game.audioSystem.playMistTransition();
+    if (this._transitionFailsafeTimer) {
+      clearTimeout(this._transitionFailsafeTimer);
+    }
+    // 1.5초 강제 해제 안전장치: 어떤 예외나 지연이 생겨도 '御史出頭' 오버레이가 영구 고착되지 않도록 보장
+    this._transitionFailsafeTimer = setTimeout(() => {
+      this.forceHideInkMistTransition();
+    }, 1500);
+
+    try {
+      this.game?.audioSystem?.playMistTransition?.();
+    } catch (_) {
+      // 오디오 예외 무시
     }
 
     layer.classList.remove("opening");
@@ -939,23 +971,30 @@ export class OpeningSceneSystem {
 
     // 0.35초 동안 양옆 먹색 안개 구름이 닫힌 직후 지형/화면 교체
     setTimeout(() => {
-      if (typeof onMidpoint === "function") {
-        onMidpoint();
-      }
-
-      // 새 사냥터 첫 프레임 안정화 후 0.35초 동안 부드럽게 열림
-      setTimeout(() => {
-        layer.classList.remove("closing");
-        layer.classList.add("opening");
-
+      try {
+        if (typeof onMidpoint === "function") {
+          onMidpoint();
+        }
+      } catch (err) {
+        console.error("[InkMist] midpoint error:", err);
+      } finally {
+        // 새 사냥터/마을 첫 프레임 안정화 후 0.35초 동안 반드시 열림 및 숨김 처리
         setTimeout(() => {
-          layer.classList.remove("active", "opening");
-          this.isTransitioning = false;
-          if (typeof onComplete === "function") {
-            onComplete();
-          }
-        }, 360);
-      }, 65);
+          layer.classList.remove("closing");
+          layer.classList.add("opening");
+
+          setTimeout(() => {
+            this.forceHideInkMistTransition();
+            try {
+              if (typeof onComplete === "function") {
+                onComplete();
+              }
+            } catch (err2) {
+              console.error("[InkMist] complete error:", err2);
+            }
+          }, 360);
+        }, 65);
+      }
     }, 350);
   }
 

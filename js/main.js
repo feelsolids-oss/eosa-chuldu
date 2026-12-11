@@ -458,53 +458,78 @@ class EosaGame {
 
   /**
    * 마을 거점 안전 귀환 (전투·몬스터 젠 중단, 체력 회복, 정비 및 출정 맵 선택 모드)
+   * - 중복 클릭 가드 + try/catch/finally + 전환 오버레이 안전 해제 보장
    */
   enterVillageBase(useTransition = true, openDeployStageIdx = null) {
-    if (this.openingSystem && this.openingSystem.isTransitioning) return false;
-    if (this.inDungeon) {
-      this.finishDailyDungeon(false);
-    }
-    if (this.inTower && this.towerAndEventSystem) {
-      this.towerAndEventSystem.exitTower("귀환");
-    }
+    if (this._villageTransitionLock || this.openingSystem?.isTransitioning) return false;
+    this._villageTransitionLock = true;
 
     const applyVillage = () => {
-      this.combat.collectAllRemainingLoot();
-      this.inDungeon = false;
-      this.inTower = false;
-      this.inVillage = true;
-      this.state.inVillage = true;
-      this.activeBoss = null;
-      if (this.battleCinema) this.battleCinema.hideBossHudImmediate();
-      this.monsters.length = 0;
-      this.combat.clearStageHazards();
-      if (this.equipmentSystem) this.equipmentSystem.clearFieldDrops();
-      this.hero.projectiles.length = 0;
-      this.hero.hp = this.hero.maxHp;
-      this.hero.stunTimer = 0;
-      this.hero.activeAccDebuff = 0;
-
-      this.hero.x = WORLD_CONFIG.width * 0.5;
-      this.hero.y = WORLD_CONFIG.height * 0.5;
-      this.camera.x = this.hero.x;
-      this.camera.y = this.hero.y;
-      if (this.guardianSystem) this.guardianSystem.snapNearHero();
-
-      this.buildStageEnvironment();
-      this.saveGame();
-      if (this.ui) {
-        this.ui.updateHUD();
-        this.ui.showToast("🏮 [진안읍 야행청 거점 마을]에 안전하게 귀환했습니다. 정비 후 출정할 맵을 선택하세요!");
-        if (typeof openDeployStageIdx === "number") {
-          this.ui.openDeployMapModal(openDeployStageIdx);
+      try {
+        if (this.inDungeon) {
+          this.finishDailyDungeon?.(false);
         }
+        if (this.inTower && this.towerAndEventSystem) {
+          this.towerAndEventSystem.exitTower?.("귀환");
+        }
+
+        this.combat?.collectAllRemainingLoot?.();
+        this.inDungeon = false;
+        this.inTower = false;
+        this.inVillage = true;
+        if (this.state) this.state.inVillage = true;
+        this.activeBoss = null;
+        this.battleCinema?.hideBossHudImmediate?.();
+        if (Array.isArray(this.monsters)) this.monsters.length = 0;
+        if (this.combat) {
+          this.combat.hitstopTimer = 0;
+          this.combat.shakeTimer = 0;
+          this.combat.clearStageHazards?.();
+        }
+        this.equipmentSystem?.clearFieldDrops?.();
+        if (this.hero) {
+          if (Array.isArray(this.hero.projectiles)) this.hero.projectiles.length = 0;
+          this.hero.hp = this.hero.maxHp;
+          this.hero.stunTimer = 0;
+          this.hero.activeAccDebuff = 0;
+          this.hero.x = WORLD_CONFIG.width * 0.5;
+          this.hero.y = WORLD_CONFIG.height * 0.5;
+          if (this.camera) {
+            this.camera.x = this.hero.x;
+            this.camera.y = this.hero.y;
+          }
+        }
+        this.guardianSystem?.snapNearHero?.();
+
+        this.buildStageEnvironment?.();
+        this.saveGame?.();
+        if (this.ui) {
+          this.ui.updateHUD?.();
+          this.ui.showToast?.("🏮 [진안읍 야행청 거점 마을]에 안전하게 귀환했습니다. 정비 후 출정할 맵을 선택하세요!");
+          if (typeof openDeployStageIdx === "number") {
+            this.ui.openDeployMapModal?.(openDeployStageIdx);
+          }
+        }
+      } catch (err) {
+        console.error("[Village] enterVillageBase error:", err);
+        this.openingSystem?.forceHideInkMistTransition?.();
+      } finally {
+        this._villageTransitionLock = false;
       }
     };
 
-    if (useTransition && this.openingSystem) {
-      this.openingSystem.playInkMistTransition(applyVillage, null);
-    } else {
-      applyVillage();
+    try {
+      if (useTransition && this.openingSystem) {
+        this.openingSystem.playInkMistTransition(applyVillage, () => {
+          this._villageTransitionLock = false;
+        });
+      } else {
+        applyVillage();
+      }
+    } catch (err) {
+      console.error("[Village] transition wrapper error:", err);
+      this.openingSystem?.forceHideInkMistTransition?.();
+      this._villageTransitionLock = false;
     }
     return true;
   }
