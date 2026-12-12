@@ -3000,7 +3000,54 @@ html, body {
   border: 1.5px solid rgba(255, 209, 102, 0.45);
   border-radius: 10px;
   padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.equip-forge-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
   margin-bottom: 12px;
+}
+
+.equip-forge-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(17, 26, 42, 0.9);
+  border: 1px solid rgba(192, 132, 252, 0.45);
+}
+
+.equip-forge-card.tier6 {
+  border-color: rgba(255, 209, 102, 0.65);
+  background: linear-gradient(145deg, rgba(32, 24, 18, 0.92), rgba(18, 24, 38, 0.94));
+}
+
+.equip-forge-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: #f0abfc;
+}
+
+.equip-forge-desc {
+  font-size: 10.5px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.equip-forge-btn {
+  white-space: nowrap;
+  font-size: 11px !important;
+}
+
+@media (max-width: 640px) {
+  .equip-forge-bar {
+    grid-template-columns: 1fr;
+  }
 }
 
 .equip-sum-top {

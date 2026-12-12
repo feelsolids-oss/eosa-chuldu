@@ -5,14 +5,15 @@
  * - 오프라인 상태일 때만 프리캐시/캐시된 정적 에셋으로 안전하게 폴백합니다.
  */
 
-const CACHE_NAME = "eosa-chuldu-v1.0.0";
+const CACHE_NAME = "eosa-chuldu-v1.2.0";
 
 const STATIC_PRECACHE_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./css/style.css?v=1.0.0",
+  "./css/style.css?v=1.2.0",
   "./assets/icons/mapae-icon.svg",
+  "./assets/soldiers/elite_soldiers_sheet.webp",
   "./js/main.js",
   "./js/config/heroConfig.js",
   "./js/config/gameData.js",

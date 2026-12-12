@@ -13,6 +13,27 @@ export const EQUIP_TIER_LABELS = {
   6: "T6 왕실 신기"
 };
 
+export const EQUIP_FORGE_RECIPES = {
+  5: {
+    tier: 5,
+    title: "📦 T5 어사 정예 무구함 제작",
+    desc: "희귀~전설 T5 어사 정예 장비 1종 즉시 단조",
+    stones: 32,
+    soul: 22,
+    gold: 16000,
+    reqStageIdx: 4 // 1-5 도달 시 해금
+  },
+  6: {
+    tier: 6,
+    title: "👑 T6 왕실 암행 신기 단조",
+    desc: "영웅~전설 T6 왕실 암행 신기 1종 확정 단조",
+    stones: 75,
+    soul: 55,
+    gold: 48000,
+    reqStageIdx: 14 // 제1장 3-5 도달(또는 제2장 진입) 시 해금
+  }
+};
+
 export const EQUIP_SLOTS = {
   weapon: {
     id: "weapon",
@@ -1077,6 +1098,62 @@ export class EquipmentSystem {
 
   dismantleAllInventory() {
     return this.dismantleBulkInventory("all");
+  }
+
+  /**
+   * T5(어사 정예) / T6(왕실 암행 신기) 무구함 상자·제작 단조
+   */
+  canCraftTierEquipment(targetTier) {
+    const recipe = EQUIP_FORGE_RECIPES[targetTier];
+    if (!recipe) return { ok: false, unlocked: false, recipe: null };
+    const st = this.game.state;
+    const eq = st.equipment;
+    const unlocked = Math.max(st.unlockedStageIndex || 0, st.stageIndex || 0) >= recipe.reqStageIdx;
+    const ok =
+      unlocked &&
+      eq.inventory.length < MAX_EQUIP_INVENTORY &&
+      (eq.enhanceStones || 0) >= recipe.stones &&
+      (st.soul || 0) >= recipe.soul &&
+      (st.gold || 0) >= recipe.gold;
+    return { ok, unlocked, recipe, bagFull: eq.inventory.length >= MAX_EQUIP_INVENTORY };
+  }
+
+  craftTierEquipment(targetTier) {
+    const check = this.canCraftTierEquipment(targetTier);
+    if (!check.ok || !check.recipe) {
+      if (check.bagFull) {
+        this.game.ui?.showToast?.("🎒 인벤토리 가방이 가득 찼습니다. 먼저 하위 장비를 정리해 주세요.");
+      }
+      return null;
+    }
+    const st = this.game.state;
+    const eq = st.equipment;
+    const r = check.recipe;
+
+    eq.enhanceStones -= r.stones;
+    st.soul -= r.soul;
+    st.gold -= r.gold;
+
+    // T6 단조는 영웅(72%)~전설(28%) 확정, T5 단조는 희귀(42%)·영웅(42%)·전설(16%)
+    const roll = Math.random();
+    let rarityKey = "rare";
+    if (targetTier >= 6) {
+      rarityKey = roll < 0.28 ? "legendary" : "epic";
+    } else {
+      rarityKey = roll < 0.16 ? "legendary" : roll < 0.58 ? "epic" : "rare";
+    }
+
+    const item = this.grantRewardBoxItem({
+      rarityKey,
+      tierOverride: targetTier,
+      autoProtect: rarityKey === "legendary"
+    });
+    if (this.game.audioSystem && (rarityKey === "epic" || rarityKey === "legendary")) {
+      this.game.audioSystem.playRareDrop();
+    }
+    const rar = EQUIP_RARITIES[item.rarity] || EQUIP_RARITIES.epic;
+    this.game.ui?.showToast?.(`⚒️ 단조 완료! [${rar.name}] ${item.name} 획득! (인벤토리 비교 가능)`);
+    return item;
   }
 
   /**

@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./assets/icons/mapae-icon.svg" />
   <link rel="apple-touch-icon" href="./assets/icons/mapae-icon.svg" />
-  <link rel="stylesheet" href="./css/style.css?v=1.0.0" />
+  <link rel="stylesheet" href="./css/style.css?v=1.2.0" />
 </head>
 <body>
   <div id="app-root">
@@ -540,6 +540,7 @@
         </div>
         <div class="modal-body">
           <div id="equip-power-summary" class="equip-power-summary"></div>
+          <div id="equip-forge-bar" class="equip-forge-bar"></div>
 
           <h3 class="section-heading">⚔️ 착용창 · 4부위 장착 슬롯 (슬롯 +1당 부위 주스탯 +8% 증폭)</h3>
           <div id="equip-slots-grid" class="equip-slots-grid"></div>
@@ -550,6 +551,13 @@
           </div>
           <div id="equip-compare-panel" class="equip-compare-panel hidden"></div>
           <div class="equip-inv-filter-bar">
+            <div id="equip-slot-filters" class="filter-tabs">
+              <button class="filter-tab active" data-eslot="all">전체 부위</button>
+              <button class="filter-tab" data-eslot="weapon">🗡️ 무기</button>
+              <button class="filter-tab" data-eslot="armor">🥋 의복</button>
+              <button class="filter-tab" data-eslot="hat">🎩 관모</button>
+              <button class="filter-tab" data-eslot="accessory">📿 장신구</button>
+            </div>
             <div id="equip-tier-filters" class="filter-tabs">
               <button class="filter-tab active" data-etier="all">전체 티어</button>
               <button class="filter-tab" data-etier="high">T5~T6 정예·신기</button>

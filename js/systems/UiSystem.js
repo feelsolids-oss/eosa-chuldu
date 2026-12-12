@@ -67,6 +67,7 @@ export class UiSystem {
     this.dungeonTab = "vault"; // "vault" | "tower"
     this.eventTab = "attendance"; // "attendance" | "mail"
     this.regionGuideFilter = "all"; // "all" | "part1" | "part2" | "part3" | "ch2"
+    this.equipSlotFilter = "all"; // "all" | "weapon" | "armor" | "hat" | "accessory"
     this.equipTierFilter = "all"; // "all" | "high" | "low"
     this.equipRarityFilter = "all"; // "all" | "legendary" | "epic" | "low"
     this.selectedCompareUid = null;
@@ -289,8 +290,10 @@ export class UiSystem {
       chkAutoDismantle: document.getElementById("chk-auto-dismantle"),
       equipResourceBar: document.getElementById("equip-resource-bar"),
       equipPowerSummary: document.getElementById("equip-power-summary"),
+      equipForgeBar: document.getElementById("equip-forge-bar"),
       btnDismantleAll: document.getElementById("btn-dismantle-all"),
       btnDismantleLow: document.getElementById("btn-dismantle-low"),
+      equipSlotFilters: document.getElementById("equip-slot-filters"),
       equipTierFilters: document.getElementById("equip-tier-filters"),
       equipRarityFilters: document.getElementById("equip-rarity-filters"),
       equipSlotsGrid: document.getElementById("equip-slots-grid"),
@@ -723,6 +726,15 @@ export class UiSystem {
         if (this.game.equipmentSystem.dismantleBulkInventory("low")) {
           this.renderEquipModal();
         }
+      });
+    }
+    if (this.el.equipSlotFilters) {
+      this.el.equipSlotFilters.querySelectorAll(".filter-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          this.equipSlotFilter = tab.dataset.eslot || "all";
+          this.el.equipSlotFilters.querySelectorAll(".filter-tab").forEach((b) => b.classList.toggle("active", b === tab));
+          this.renderEquipModal();
+        });
       });
     }
     if (this.el.equipTierFilters) {
@@ -1896,6 +1908,47 @@ export class UiSystem {
       `;
     }
 
+    // 0-B. T5(어사 정예) · T6(왕실 암행 신기) 무구함 단조 제작소 바
+    if (this.el.equipForgeBar) {
+      const c5 = es.canCraftTierEquipment(5);
+      const c6 = es.canCraftTierEquipment(6);
+      const r5 = c5.recipe;
+      const r6 = c6.recipe;
+      this.el.equipForgeBar.innerHTML = `
+        <div class="equip-forge-card">
+          <div>
+            <div class="equip-forge-title">${r5.title}</div>
+            <div class="equip-forge-desc">${c5.unlocked ? r5.desc : "🔒 제1장 1-5 도달 시 해금"}</div>
+          </div>
+          <button class="sub-btn equip-forge-btn" data-forge-tier="5" ${c5.ok ? "" : "disabled"}>
+            ⚒️ 단조 (💎${r5.stones} · 🔥${r5.soul} · 🪙${r5.gold.toLocaleString()})
+          </button>
+        </div>
+        <div class="equip-forge-card tier6">
+          <div>
+            <div class="equip-forge-title" style="color:#FFD166;">${r6.title}</div>
+            <div class="equip-forge-desc">${c6.unlocked ? r6.desc : "🔒 제1장 3-5 도달(제2장 개방) 시 해금"}</div>
+          </div>
+          <button class="gold-btn small equip-forge-btn" data-forge-tier="6" ${c6.ok ? "" : "disabled"}>
+            👑 신기 단조 (💎${r6.stones} · 🔥${r6.soul} · 🪙${r6.gold.toLocaleString()})
+          </button>
+        </div>
+      `;
+      this.el.equipForgeBar.querySelectorAll("[data-forge-tier]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const t = Number(btn.dataset.forgeTier);
+          const forged = es.craftTierEquipment(t);
+          if (forged) {
+            this.selectedCompareUid = forged.uid;
+            this.renderEquipModal();
+            if (this.el.equipComparePanel) {
+              this.el.equipComparePanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+          }
+        });
+      });
+    }
+
     // 1. 상단 4부위 장착 슬롯 카드 렌더링 (랜덤 각인 부옵션 · 줄 잠금 · 보호 잠금 · 재연마)
     this.el.equipSlotsGrid.innerHTML = "";
     for (const slotId of EQUIP_SLOT_ORDER) {
@@ -1979,6 +2032,7 @@ export class UiSystem {
           <button class="gold-btn small" data-enh-slot="${slotId}" ${canEnh ? "" : "disabled"}>
             ${isMax ? `슬롯 최대 (+${SLOT_ENHANCE_MAX})` : `슬롯 +${slotLv + 1} (💎${cost.stones} · 🪙${cost.gold.toLocaleString()})`}
           </button>
+          <button class="sub-btn equip-unequip-btn" data-filter-slot="${slotId}" title="가방 내 동일 부위 장비 필터링 및 실시간 비교">🔍 교체·비교</button>
           ${reforgeBtnHtml}
         </div>
       `;
@@ -2018,6 +2072,26 @@ export class UiSystem {
           }
         });
       }
+      const btnFilterSlot = card.querySelector(`[data-filter-slot="${slotId}"]`);
+      if (btnFilterSlot) {
+        btnFilterSlot.addEventListener("click", () => {
+          this.equipSlotFilter = slotId;
+          if (this.el.equipSlotFilters) {
+            this.el.equipSlotFilters.querySelectorAll(".filter-tab").forEach((b) => {
+              b.classList.toggle("active", b.dataset.eslot === slotId);
+            });
+          }
+          const bestMatch = eq.inventory
+            .filter((it) => it.slot === slotId)
+            .sort((a, b) => b.score - a.score)[0];
+          this.selectedCompareUid = bestMatch ? bestMatch.uid : null;
+          this.renderEquipModal();
+          const targetScrollEl = bestMatch && this.el.equipComparePanel ? this.el.equipComparePanel : document.getElementById("equip-inv-header");
+          if (targetScrollEl) {
+            targetScrollEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        });
+      }
 
       const btnReforge = card.querySelector(`[data-reforge-slot="${slotId}"]`);
       if (btnReforge) {
@@ -2036,8 +2110,9 @@ export class UiSystem {
       this.el.equipSlotsGrid.appendChild(card);
     }
 
-    // 2. 하단 보유 장비 인벤토리 렌더링 (티어/등급 필터 · 실시간 비교 패널 · 장착+재연마 바로가기 · 보호 잠금)
+    // 2. 하단 보유 장비 인벤토리 렌더링 (부위/티어/등급 필터 · 실시간 비교 패널 · 장착+재연마 바로가기 · 보호 잠금)
     const filteredInv = eq.inventory.filter((it) => {
+      if (this.equipSlotFilter !== "all" && it.slot !== this.equipSlotFilter) return false;
       if (this.equipTierFilter === "high" && (it.tier || 1) < 5) return false;
       if (this.equipTierFilter === "low" && (it.tier || 1) >= 5) return false;
       if (this.equipRarityFilter === "legendary" && it.rarity !== "legendary") return false;
